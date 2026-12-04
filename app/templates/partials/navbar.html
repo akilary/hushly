@@ -1,0 +1,176 @@
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import avatar %}
+{%- set is_auth = current_user is defined and current_user and current_user.is_authenticated -%}
+{%- set page = active_nav if active_nav is defined else '' -%}
+{%- set unread_total = unread_notifications_count if unread_notifications_count is defined and unread_notifications_count else 0 -%}
+{%- set user_name = (current_user.display_name if is_auth and current_user.display_name else '') -%}
+{%- set user_avatar = (current_user.avatar_key if is_auth and current_user.avatar_key else None) -%}
+{%- set g_urls = group_urls if group_urls is defined and group_urls else {} -%}
+
+{% macro sidebar_body(in_drawer=False) %}
+  <div class="n-snow-zone flex min-h-14 items-center justify-between gap-2 px-3.5 py-2.5">
+    <div class="n-snow-layer" aria-hidden="true">
+      <span class="n-flake" style="--x:12%;--size:3px;--dur:5.8s;--delay:0s;--drift:6px;--fall:54px;--alpha:0.75;"></span>
+      <span class="n-flake" style="--x:31%;--size:2.5px;--dur:7.2s;--delay:1.4s;--drift:-5px;--fall:54px;--alpha:0.65;"></span>
+      <span class="n-flake" style="--x:52%;--size:3.5px;--dur:6.4s;--delay:2.8s;--drift:7px;--fall:54px;--alpha:0.8;"></span>
+      <span class="n-flake" style="--x:71%;--size:2.5px;--dur:8.0s;--delay:0.8s;--drift:-6px;--fall:54px;--alpha:0.6;"></span>
+      <span class="n-flake" style="--x:88%;--size:3px;--dur:6.9s;--delay:3.6s;--drift:4px;--fall:54px;--alpha:0.7;"></span>
+    </div>
+
+    <a href="/" class="relative z-[1] flex min-w-0 items-center gap-2.5 text-[var(--ink)] no-underline hover:text-[var(--ink-deep)]">
+      <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="24" height="24" class="shrink-0 rounded-[5px]">
+      <span class="min-w-0 truncate text-sm font-semibold tracking-tight">Hushly</span>
+    </a>
+
+    {% if in_drawer %}
+      <button type="button" class="n-btn n-btn-ghost n-btn-sm relative z-[1] px-1.5" data-drawer-close aria-label="Закрыть меню" autofocus>
+        {{ icon('x', 17) }}
+      </button>
+    {% else %}
+      <button
+        type="button"
+        class="n-btn n-btn-ghost n-btn-sm relative z-[1] min-h-[30px] min-w-[30px] px-1.5 text-[var(--ink-muted)]"
+        data-sidebar-toggle
+        aria-label="Свернуть боковую панель"
+        aria-expanded="true"
+        aria-controls="desktop-sidebar"
+      >
+        {{ icon('panel-left', 15) }}
+      </button>
+    {% endif %}
+  </div>
+
+  <nav aria-label="{{ 'Мобильное меню' if in_drawer else 'Рабочее пространство' }}" class="flex flex-1 flex-col gap-4 px-2.5 py-3">
+    <div class="flex flex-col gap-0.5">
+      <p class="n-side-section">Рабочее пространство</p>
+      <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
+        <li>
+          <a href="/" class="n-side-link" {% if page == 'landing' %}aria-current="page"{% endif %}>
+            <span class="inline-flex items-center gap-2.5">{{ icon('home', 16) }}<span>Главная</span></span>
+          </a>
+        </li>
+        <li>
+          <a href="/groups" class="n-side-link" {% if page == 'groups' %}aria-current="page"{% endif %}>
+            <span class="inline-flex items-center gap-2.5">{{ icon('users', 16) }}<span>Мои группы</span></span>
+          </a>
+        </li>
+        <li>
+          <a href="/groups/new" class="n-side-link" {% if page == 'groups_new' %}aria-current="page"{% endif %}>
+            <span class="inline-flex items-center gap-2.5">{{ icon('plus', 16) }}<span>Новая группа</span></span>
+          </a>
+        </li>
+        <li>
+          <a href="/join/empty" class="n-side-link" {% if page == 'join' %}aria-current="page"{% endif %}>
+            <span class="inline-flex items-center gap-2.5">{{ icon('link', 16) }}<span>Войти по коду</span></span>
+          </a>
+        </li>
+        <li>
+          <a href="/notifications" class="n-side-link" {% if page == 'notifications' %}aria-current="page"{% endif %}>
+            <span class="inline-flex items-center gap-2.5">{{ icon('bell', 16) }}<span>Уведомления</span></span>
+            <span class="n-side-counter" aria-label="Непрочитанных: {{ unread_total }}">{{ unread_total }}</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    {% if g_urls %}
+      <div class="flex flex-col gap-0.5">
+        <p class="n-side-section">Разделы обмена</p>
+        <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
+          <li>
+            <a href="{{ g_urls.get('detail', '/groups/empty') }}" class="n-side-link" {% if page == 'group_detail' %}aria-current="page"{% endif %}>
+              <span class="inline-flex items-center gap-2.5">{{ icon('calendar', 16) }}<span>Событие и состав</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ g_urls.get('wishlist', '/wishlist') }}" class="n-side-link" {% if page == 'wishlist' %}aria-current="page"{% endif %}>
+              <span class="inline-flex items-center gap-2.5">{{ icon('list', 16) }}<span>Мой вишлист</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ g_urls.get('recipient', '/recipient') }}" class="n-side-link" {% if page == 'recipient' %}aria-current="page"{% endif %}>
+              <span class="inline-flex items-center gap-2.5">{{ icon('gift', 16) }}<span>Мой получатель</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ g_urls.get('chat', '/chat') }}" class="n-side-link" {% if page == 'chat' %}aria-current="page"{% endif %}>
+              <span class="inline-flex items-center gap-2.5">{{ icon('chat', 16) }}<span>Анонимный чат</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ g_urls.get('progress', '/progress') }}" class="n-side-link" {% if page == 'progress' %}aria-current="page"{% endif %}>
+              <span class="inline-flex items-center gap-2.5">{{ icon('chart', 16) }}<span>Прогресс обмена</span></span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    {% endif %}
+
+    <div class="flex flex-col gap-0.5">
+      <p class="n-side-section">Аккаунт</p>
+      <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
+        <li>
+          <a href="/profile" class="n-side-link" {% if page == 'profile' %}aria-current="page"{% endif %}>
+            <span class="inline-flex items-center gap-2.5">{{ icon('user', 16) }}<span>Профиль и тема</span></span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="mt-auto flex flex-col gap-1 border-t border-[var(--border-hairline)] p-2.5">
+    {% if is_auth %}
+      <a href="/profile" class="n-side-link">
+        <span class="flex min-w-0 items-center gap-2">
+          {{ avatar(user_avatar, size='sm') }}
+          <span class="truncate">{{ user_name if user_name else 'Профиль' }}</span>
+        </span>
+      </a>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <button type="submit" class="n-side-link w-full cursor-pointer border-0 bg-transparent text-left">
+          <span class="inline-flex items-center gap-2.5">{{ icon('logout', 16) }}<span>Выйти</span></span>
+        </button>
+      </form>
+    {% else %}
+      <a href="/login" class="n-side-link" {% if page == 'login' %}aria-current="page"{% endif %}>
+        <span class="inline-flex items-center gap-2.5">{{ icon('user', 16) }}<span>Вход</span></span>
+      </a>
+      <a href="/register" class="n-side-link" {% if page == 'register' %}aria-current="page"{% endif %}>
+        <span class="inline-flex items-center gap-2.5">{{ icon('plus', 16) }}<span>Регистрация</span></span>
+      </a>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+<aside id="desktop-sidebar" class="n-sidebar" aria-label="Боковая панель">
+  {{ sidebar_body(in_drawer=False) }}
+</aside>
+
+<dialog id="mobile-nav-dialog" class="n-drawer" aria-label="Меню навигации">
+  <div class="n-drawer-scroller">
+    <div class="n-drawer-sheet">
+      {{ sidebar_body(in_drawer=True) }}
+    </div>
+  </div>
+</dialog>
+
+<nav aria-label="Нижняя навигация" class="n-bottom-nav">
+  <a href="/groups" class="n-bottom-link" {% if page in ('groups', 'group_detail', 'wishlist', 'recipient', 'chat', 'progress') %}aria-current="page"{% endif %}>
+    {{ icon('users', 19) }}
+    <span>Группы</span>
+  </a>
+  <a href="/groups/new" class="n-bottom-link" {% if page == 'groups_new' %}aria-current="page"{% endif %}>
+    {{ icon('plus', 19) }}
+    <span>Создать</span>
+  </a>
+  <a href="/notifications" class="n-bottom-link" {% if page == 'notifications' %}aria-current="page"{% endif %}>
+    {{ icon('bell', 19) }}
+    <span class="n-bottom-badge" aria-label="Непрочитанных: {{ unread_total }}">{{ unread_total }}</span>
+    <span>События</span>
+  </a>
+  <a href="/profile" class="n-bottom-link" {% if page == 'profile' %}aria-current="page"{% endif %}>
+    {{ icon('user', 19) }}
+    <span>Профиль</span>
+  </a>
+</nav>

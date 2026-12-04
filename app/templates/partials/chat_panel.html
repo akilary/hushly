@@ -1,0 +1,78 @@
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import badge, empty_state %}
+
+{% macro anonymous_chat_panel(channel_label='Канал не выбран', messages=None, post_url=None, poll_url=None, disabled=True, csrf_value='') %}
+  {%- set msg_list = messages if messages else [] -%}
+  <section class="n-card flex flex-col overflow-hidden" aria-label="Анонимный чат">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-3.5">
+      <div class="flex min-w-0 flex-col gap-0.5">
+        <h2 class="text-sm font-semibold text-[var(--ink)]">{{ channel_label }}</h2>
+        <p class="text-xs text-[var(--ink-muted)]">
+          Личность дарителя скрыта сервером · Автообновление ~5 с
+        </p>
+      </div>
+      {{ badge('Анонимно', variant='lavender', icon_name='shield') }}
+    </div>
+
+    <div
+      id="chat-messages-feed"
+      class="flex min-h-[16rem] flex-col justify-center gap-3 bg-[var(--bg-canvas)] p-5"
+      {% if poll_url and not disabled %}hx-get="{{ poll_url }}" hx-trigger="every 5s" hx-swap="innerHTML"{% endif %}
+    >
+      {% if msg_list %}
+        <ol class="m-0 flex list-none flex-col gap-2.5 p-0">
+          {% for msg in msg_list %}
+            <li class="flex {{ 'justify-end' if msg.is_mine else 'justify-start' }}">
+              <div class="max-w-[85%] rounded-lg border px-3.5 py-2.5 text-sm {{ 'border-transparent bg-[var(--tag-lavender-bg)] text-[var(--tag-lavender-fg)]' if msg.is_mine else 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink)]' }}">
+                <p class="whitespace-pre-wrap break-words">{{ msg.body }}</p>
+                <p class="tabular-nums mt-1 text-end text-[11px] opacity-75">{{ msg.created_at if msg.created_at else '' }}</p>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        {{ empty_state(
+          title='Сообщений пока нет',
+          description='После проведения жеребьёвки здесь откроется анонимная переписка с вашим получателем или вашим Тайным Сантой.',
+          icon_name='chat'
+        ) }}
+      {% endif %}
+    </div>
+
+    <form
+      method="post"
+      action="{{ post_url if post_url else '/groups/empty/chats' }}"
+      {% if post_url and not disabled %}hx-post="{{ post_url }}" hx-target="#chat-messages-feed" hx-swap="innerHTML"{% endif %}
+      class="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_value }}">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div class="n-field flex-1">
+          <div class="flex items-baseline justify-between gap-2">
+            <label for="chat-message-body" class="n-label">Новое сообщение</label>
+            <span class="n-char-count" data-char-count="chat-message-body" aria-hidden="true">0 / 1000</span>
+          </div>
+          <p id="chat-message-hint" class="n-hint">
+            {{ 'Отправка станет доступна после назначения пары.' if disabled else 'Не указывайте имя и контакты, чтобы сохранить анонимность.' }}
+          </p>
+          <textarea
+            id="chat-message-body"
+            name="body"
+            rows="2"
+            maxlength="1000"
+            class="n-textarea n-textarea-compact"
+            aria-describedby="chat-message-hint"
+            data-ime-submit
+            placeholder="Напишите сообщение…"
+            {% if disabled %}disabled{% endif %}
+            required
+          ></textarea>
+        </div>
+        <button type="submit" class="n-btn n-btn-primary sm:self-end" {% if disabled %}disabled{% endif %}>
+          <span class="htmx-indicator n-spinner" aria-hidden="true"></span>
+          {{ icon('send', 16) }}<span>Отправить</span>
+        </button>
+      </div>
+    </form>
+  </section>
+{% endmacro %}

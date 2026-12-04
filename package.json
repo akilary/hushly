@@ -1,0 +1,18 @@
+{
+  "name": "hushly-ui",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Reproducible frontend asset pipeline for Hushly (Tailwind CSS + daisyUI + local HTMX + local Flatpickr)",
+  "scripts": {
+    "build:css": "tailwindcss -i ./app/static/css/input.css -o ./app/static/css/app.css --minify",
+    "watch:css": "tailwindcss -i ./app/static/css/input.css -o ./app/static/css/app.css --watch",
+    "sync:vendor": "node -e \"const fs=require('fs');fs.mkdirSync('app/static/vendor/flatpickr',{recursive:true});fs.copyFileSync('node_modules/htmx.org/dist/htmx.min.js','app/static/vendor/htmx.min.js');fs.copyFileSync('node_modules/flatpickr/dist/flatpickr.min.js','app/static/vendor/flatpickr/flatpickr.min.js');fs.copyFileSync('node_modules/flatpickr/dist/l10n/ru.js','app/static/vendor/flatpickr/ru.js');fs.copyFileSync('node_modules/flatpickr/dist/flatpickr.min.css','app/static/vendor/flatpickr/flatpickr.min.css');\""
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.11",
+    "daisyui": "^5.0.46",
+    "flatpickr": "^4.6.13",
+    "htmx.org": "^2.0.6",
+    "tailwindcss": "^4.1.11"
+  }
+}

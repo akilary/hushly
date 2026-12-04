@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "partials/components.html" import badge, button, empty_state %}
+
+{% set active_nav = 'groups' %}
+{% set page_crumb = 'Мои группы' %}
+{% set group_list = groups if groups is defined and groups else [] %}
+{% set total_count = group_list|length %}
+{% set open_count = group_list|selectattr('status', 'equalto', 'OPEN')|list|length if group_list else 0 %}
+{% set completed_count = group_list|selectattr('status', 'equalto', 'COMPLETED')|list|length if group_list else 0 %}
+
+{% block title %}Мои группы — Hushly{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-8">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-2">
+      <h1>Мои группы</h1>
+      <p class="max-w-xl text-sm text-[var(--ink-secondary)]">
+        Все ваши обмены подарками в одном месте. Можно организовать свою группу и одновременно участвовать в нескольких других.
+      </p>
+    </div>
+
+    <div class="flex shrink-0 flex-wrap items-center gap-2.5">
+      {{ button('Войти по коду', variant='secondary', href='/join/empty') }}
+      {{ button('Новая группа', variant='primary', href='/groups/new', icon_name='plus') }}
+    </div>
+  </div>
+
+  <section aria-label="Сводка по группам" class="n-metric-strip n-metric-strip-3">
+    <div class="n-metric-cell">
+      <span class="text-xs font-medium text-[var(--ink-muted)]">Всего групп</span>
+      <span class="tabular-nums text-2xl font-semibold text-[var(--ink)]">{{ total_count }}</span>
+    </div>
+    <div class="n-metric-cell">
+      <span class="text-xs font-medium text-[var(--ink-muted)]">Ожидают жеребьёвки</span>
+      <span class="tabular-nums text-2xl font-semibold text-[var(--ink)]">{{ open_count }}</span>
+    </div>
+    <div class="n-metric-cell">
+      <span class="text-xs font-medium text-[var(--ink-muted)]">Завершённые</span>
+      <span class="tabular-nums text-2xl font-semibold text-[var(--ink)]">{{ completed_count }}</span>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-3.5" aria-labelledby="groups-list-heading">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id="groups-list-heading">Список групп</h2>
+      <span class="tabular-nums text-xs text-[var(--ink-muted)]">Показано: {{ total_count }}</span>
+    </div>
+
+    {% if group_list %}
+      <div class="n-table-wrap">
+        <table class="n-table">
+          <caption class="visually-hidden">Ваши группы обмена подарками</caption>
+          <thead>
+            <tr>
+              <th scope="col">Название</th>
+              <th scope="col">Статус</th>
+              <th scope="col">Роль</th>
+              <th scope="col" class="text-end">Действие</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in group_list %}
+              <tr>
+                <td class="font-medium">{{ item.name }}</td>
+                <td>
+                  {{ badge(item.status, variant='peach' if item.status == 'OPEN' else ('mint' if item.status == 'COMPLETED' else 'sky')) }}
+                </td>
+                <td>
+                  {{ badge('Организатор' if item.my_role == 'organizer' else 'Участник', variant='neutral') }}
+                </td>
+                <td class="text-end">
+                  <a href="/groups/{{ item.id }}" class="font-medium">Открыть</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {{ empty_state(
+        title='Групп пока нет',
+        description='Создайте первую группу обмена с бюджетом в KZT и датами жеребьёвки, или вступите в уже созданную по приглашению организатора.',
+        icon_name='gift',
+        primary_label='Создать группу',
+        primary_href='/groups/new',
+        secondary_label='Войти по приглашению',
+        secondary_href='/join/empty'
+      ) }}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% from "partials/components.html" import alert %}
+{% set messages = get_flashed_messages(with_categories=true) if get_flashed_messages is defined else [] %}
+{% if messages %}
+  <div class="mb-4 space-y-2.5" aria-live="polite">
+    {% for category, message in messages %}
+      {{ alert(message, variant=category, dismissible=True) }}
+    {% endfor %}
+  </div>
+{% endif %}

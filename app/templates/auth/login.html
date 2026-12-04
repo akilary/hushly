@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "partials/components.html" import alert, field_input %}
+
+{% set active_nav = 'login' %}
+{% set page_crumb = 'Вход' %}
+{% set f_email = form.email.data if form is defined and form and form.email is defined and form.email.data is not none else '' %}
+{% set e_email = form.email.errors[0] if form is defined and form and form.email is defined and form.email.errors else None %}
+{% set e_password = form.password.errors[0] if form is defined and form and form.password is defined and form.password.errors else None %}
+
+{% block title %}Вход — Hushly{% endblock %}
+{% block doc_width %}n-doc-narrow{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6 pt-2 sm:pt-6">
+  <div class="flex flex-col gap-2">
+    <h1>Вход</h1>
+    <p class="text-sm text-[var(--ink-secondary)]">
+      Войдите в Hushly, чтобы открыть свои группы обмена подарками и вишлист.
+    </p>
+  </div>
+
+  {% if form_error is defined and form_error %}
+    {{ alert(form_error, variant='error', title='Не удалось войти') }}
+  {% endif %}
+
+  <section class="n-card p-6 sm:p-7" aria-labelledby="login-form-heading">
+    <h2 id="login-form-heading" class="visually-hidden">Форма входа</h2>
+
+    <form method="post" action="{{ form_action if form_action is defined else '/login' }}" class="flex flex-col gap-5">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+      {% if next_url is defined and next_url %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+      {% endif %}
+
+      {{ field_input(
+        id='login-email',
+        name='email',
+        label='Электронная почта',
+        type='email',
+        value=f_email,
+        hint='Адрес, указанный при регистрации.',
+        error=e_email,
+        required=True,
+        autocomplete='username',
+        inputmode='email',
+        enterkeyhint='next',
+        spellcheck='false',
+        placeholder='Введите электронную почту',
+        client_error_text='Введите корректный адрес электронной почты.'
+      ) }}
+
+      {{ field_input(
+        id='login-password',
+        name='password',
+        label='Пароль',
+        type='password',
+        value='',
+        error=e_password,
+        required=True,
+        autocomplete='current-password',
+        enterkeyhint='done',
+        show_password_toggle=True,
+        placeholder='Введите пароль',
+        client_error_text='Введите пароль для входа.'
+      ) }}
+
+      <div class="pt-1">
+        <button type="submit" class="n-btn n-btn-primary w-full">Войти</button>
+      </div>
+    </form>
+  </section>
+
+  <p class="text-sm text-[var(--ink-secondary)]">
+    Нет аккаунта? <a href="/register" class="font-medium">Создать аккаунт</a>
+  </p>
+</div>
+{% endblock %}

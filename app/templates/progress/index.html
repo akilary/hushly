@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import badge, progress_meter, empty_state, group_subnav %}
+
+{% set active_nav = 'progress' %}
+{% set page_crumb = 'Прогресс обмена' %}
+{% set grp = group if group is defined and group else {} %}
+{% set grp_id = grp.get('id') %}
+{% set prog = progress if progress is defined and progress else {} %}
+{% set total_pairs = prog.get('total', 0)|int %}
+{% set purchased = prog.get('purchased', 0)|int %}
+{% set received = prog.get('received', 0)|int %}
+{% set revealed = prog.get('revealed', 0)|int %}
+{% set overall_pct = ((received * 100) // total_pairs) if total_pairs > 0 else 0 %}
+{% set has_assignment = has_assignment if has_assignment is defined else False %}
+{% set my_purchased = my_purchased if my_purchased is defined else False %}
+{% set my_received = my_received if my_received is defined else False %}
+
+{% block title %}Прогресс обмена — Hushly{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-8">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-2">
+      <a href="{{ group_urls.detail if group_urls is defined and group_urls.detail else '/groups/empty' }}" class="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] no-underline hover:text-[var(--ink)]">
+        {{ icon('arrow-left', 15) }}<span>К странице группы</span>
+      </a>
+      <h1>Прогресс обмена</h1>
+      <p class="text-sm text-[var(--ink-secondary)]">
+        Общие обезличенные счётчики без имён пар. Каждую отметку меняет только своя сторона.
+      </p>
+    </div>
+    {{ badge('Агрегаты без пар', variant='neutral', icon_name='shield') }}
+  </div>
+
+  {{ group_subnav(group_id=grp_id, active='progress', urls=group_urls if group_urls is defined else None) }}
+
+  <section aria-label="Сводные показатели" class="n-metric-strip n-metric-strip-4">
+    <div class="n-metric-cell">
+      <span class="text-xs font-medium text-[var(--ink-muted)]">Подарки куплены</span>
+      <span class="tabular-nums text-2xl font-semibold text-[var(--ink)]">{{ purchased }} / {{ total_pairs }}</span>
+    </div>
+    <div class="n-metric-cell">
+      <span class="text-xs font-medium text-[var(--ink-muted)]">Подарки получены</span>
+      <span class="tabular-nums text-2xl font-semibold text-[var(--ink)]">{{ received }} / {{ total_pairs }}</span>
+    </div>
+    <div class="n-metric-cell">
+      <span class="text-xs font-medium text-[var(--ink-muted)]">Раскрылись</span>
+      <span class="tabular-nums text-2xl font-semibold text-[var(--ink)]">{{ revealed }} / {{ total_pairs }}</span>
+    </div>
+    <div class="n-metric-cell">
+      <span class="text-xs font-medium text-[var(--ink-muted)]">Завершённость</span>
+      <span class="tabular-nums text-2xl font-semibold text-[var(--ink)]">{{ overall_pct }}%</span>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+    <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="aggregate-progress-heading">
+      <div class="flex min-h-7 items-baseline justify-between gap-2">
+        <h2 id="aggregate-progress-heading">Сводный прогресс</h2>
+        <span class="tabular-nums text-xs text-[var(--ink-muted)]">Назначений: {{ total_pairs }}</span>
+      </div>
+
+      <div class="n-card flex flex-1 flex-col justify-between gap-5 p-6">
+        <div class="flex flex-col gap-5">
+          {{ progress_meter(
+            'progress-purchased',
+            'Куплено подарков',
+            purchased,
+            total_pairs,
+            tone='primary',
+            helper='Учитываются только подтверждённые отметки дарителей.'
+          ) }}
+
+          {{ progress_meter(
+            'progress-received',
+            'Получено подарков',
+            received,
+            total_pairs,
+            tone='mint',
+            helper='Неполученные подарки не считаются полученными автоматически.'
+          ) }}
+        </div>
+
+        {% if total_pairs == 0 %}
+          {{ empty_state(
+            title='Статистика пока пуста',
+            description='Счётчики и шкалы прогресса обновятся после проведения жеребьёвки и первых отметок участников.',
+            icon_name='chart'
+          ) }}
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-3.5 lg:col-span-5" aria-labelledby="personal-status-heading">
+      <div class="flex min-h-7 items-baseline justify-between gap-2">
+        <h2 id="personal-status-heading">Мои отметки</h2>
+      </div>
+
+      <div class="flex flex-1 flex-col gap-5">
+        <div class="n-card flex flex-1 flex-col justify-between gap-4 p-6">
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold">Как даритель</h3>
+              {{ badge('Куплен' if my_purchased else 'Не отмечен', variant='mint' if my_purchased else 'neutral') }}
+            </div>
+            <p class="text-xs leading-relaxed text-[var(--ink-muted)]">
+              Отметьте, когда подарок подготовлен для вашего получателя. Ваше имя останется скрытым.
+            </p>
+          </div>
+          <form method="post" action="{{ purchased_action if purchased_action is defined else '/groups/empty/gift/purchased' }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" name="desired_state" value="{{ 'false' if my_purchased else 'true' }}">
+            <button type="submit" class="n-btn n-btn-primary w-full" {% if not has_assignment %}disabled{% endif %}>
+              Подарок куплен
+            </button>
+          </form>
+        </div>
+
+        <div class="n-card flex flex-1 flex-col justify-between gap-4 p-6">
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold">Как получатель</h3>
+              {{ badge('Получен' if my_received else 'Не отмечен', variant='mint' if my_received else 'neutral') }}
+            </div>
+            <p class="text-xs leading-relaxed text-[var(--ink-muted)]">
+              Подтвердите получение подарка в день вручения, чтобы обновить общий прогресс группы.
+            </p>
+          </div>
+          <form method="post" action="{{ received_action if received_action is defined else '/groups/empty/gift/received' }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" name="desired_state" value="{{ 'false' if my_received else 'true' }}">
+            <button type="submit" class="n-btn n-btn-secondary w-full" {% if not has_assignment %}disabled{% endif %}>
+              Подарок получен
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

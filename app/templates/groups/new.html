@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import alert, field_input, field_budget, field_datetime, field_checkbox %}
+
+{% set active_nav = 'groups_new' %}
+{% set page_crumb = 'Новая группа' %}
+{% set f_name = form.name.data if form is defined and form and form.name is defined and form.name.data is not none else '' %}
+{% set f_budget = form.budget.data if form is defined and form and form.budget is defined and form.budget.data is not none else '' %}
+{% set f_draw_at = form.draw_at.data if form is defined and form and form.draw_at is defined and form.draw_at.data is not none else '' %}
+{% set f_exchange_at = form.exchange_at.data if form is defined and form and form.exchange_at is defined and form.exchange_at.data is not none else '' %}
+{% set f_auto_draw = form.auto_draw.data if form is defined and form and form.auto_draw is defined else False %}
+
+{% set e_name = form.name.errors[0] if form is defined and form and form.name is defined and form.name.errors else None %}
+{% set e_budget = form.budget.errors[0] if form is defined and form and form.budget is defined and form.budget.errors else None %}
+{% set e_draw_at = form.draw_at.errors[0] if form is defined and form and form.draw_at is defined and form.draw_at.errors else None %}
+{% set e_exchange_at = form.exchange_at.errors[0] if form is defined and form and form.exchange_at is defined and form.exchange_at.errors else None %}
+
+{% block title %}Новая группа — Hushly{% endblock %}
+
+{% block content %}
+<div class="flex max-w-2xl flex-col gap-7">
+  <div class="flex flex-col gap-2">
+    <a href="/groups" class="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] no-underline hover:text-[var(--ink)]">
+      {{ icon('arrow-left', 15) }}<span>Мои группы</span>
+    </a>
+    <h1>Новая группа</h1>
+    <p class="text-sm text-[var(--ink-secondary)]">
+      Организатор автоматически участвует в обмене, но чужие пары для него скрыты. После жеребьёвки бюджет и состав фиксируются.
+    </p>
+  </div>
+
+  {% if form_error is defined and form_error %}
+    {{ alert(form_error, variant='error', title='Не удалось создать группу') }}
+  {% endif %}
+
+  <section class="n-card p-6 sm:p-7" aria-labelledby="new-group-heading">
+    <h2 id="new-group-heading" class="visually-hidden">Параметры новой группы</h2>
+
+    <form method="post" action="{{ form_action if form_action is defined else '/groups/new' }}" class="flex flex-col gap-6">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+      {{ field_input(
+        id='group-name',
+        name='name',
+        label='Название группы',
+        type='text',
+        value=f_name,
+        hint='Понятное название для отдела, команды или компании.',
+        error=e_name,
+        required=True,
+        maxlength=120,
+        enterkeyhint='next',
+        placeholder='Введите название группы',
+        client_error_text='Укажите название группы.'
+      ) }}
+
+      {{ field_budget(
+        id='group-budget',
+        name='budget',
+        label='Бюджет подарка (KZT)',
+        value=f_budget,
+        hint='Положительное число в тенге (KZT). Шаг кнопок — 1 000 KZT.',
+        error=e_budget,
+        required=True,
+        min_val=500,
+        step_val=1000
+      ) }}
+
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        {{ field_datetime(
+          id='group-draw-at',
+          name='draw_at',
+          label='Дата жеребьёвки',
+          value=f_draw_at,
+          hint='До этого срока открыты вступление и исключения.',
+          error=e_draw_at,
+          required=True,
+          date_end_selector='#group-exchange-at',
+          client_error_text='Выберите дату и время жеребьёвки.'
+        ) }}
+
+        {{ field_datetime(
+          id='group-exchange-at',
+          name='exchange_at',
+          label='Дата вручения',
+          value=f_exchange_at,
+          hint='Должна быть позже даты жеребьёвки.',
+          error=e_exchange_at,
+          required=True,
+          client_error_text='Выберите дату и время вручения подарков.'
+        ) }}
+      </div>
+
+      {{ field_checkbox(
+        id='group-auto-draw',
+        name='auto_draw',
+        label='Провести жеребьёвку автоматически в назначенную дату',
+        hint='Если не отмечено, вы запустите распределение вручную на странице группы.',
+        checked=f_auto_draw
+      ) }}
+
+      <div class="flex flex-wrap items-center gap-3 border-t border-[var(--border-hairline)] pt-5">
+        <button type="submit" class="n-btn n-btn-primary">Создать группу</button>
+        <a href="/groups" class="n-btn n-btn-secondary">Отмена</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

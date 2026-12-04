@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import badge, avatar, empty_state, group_subnav, confirm_dialog %}
+
+{% set active_nav = 'recipient' %}
+{% set page_crumb = 'Мой получатель' %}
+{% set grp = group if group is defined and group else {} %}
+{% set grp_id = grp.get('id') %}
+{% set rec = recipient if recipient is defined and recipient else None %}
+{% set wl = wishlist if wishlist is defined and wishlist else {} %}
+{% set wl_items = wl.get('items', []) if wl else [] %}
+{% set bgt = budget if budget is defined and budget else grp.get('budget') %}
+{% set is_purchased = assignment.purchased_at is defined and assignment.purchased_at if assignment is defined and assignment else False %}
+{% set can_reveal = can_reveal if can_reveal is defined else False %}
+{% set is_revealed = assignment.revealed_at is defined and assignment.revealed_at if assignment is defined and assignment else False %}
+
+{% block title %}Мой получатель — Hushly{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-8">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-2">
+      <a href="{{ group_urls.detail if group_urls is defined and group_urls.detail else '/groups/empty' }}" class="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] no-underline hover:text-[var(--ink)]">
+        {{ icon('arrow-left', 15) }}<span>К странице группы</span>
+      </a>
+      <h1>Мой получатель</h1>
+      <p class="text-sm text-[var(--ink-secondary)]">
+        Эту страницу видите только вы. Чужие пары не отображаются никому, включая организатора.
+      </p>
+    </div>
+    <div class="flex shrink-0 flex-wrap items-center gap-2">
+      {{ badge('Конфиденциально', variant='lavender', icon_name='lock') }}
+      {{ badge(('Бюджет: ' ~ bgt ~ ' KZT') if bgt else 'Бюджет: 0 KZT', variant='neutral') }}
+    </div>
+  </div>
+
+  {{ group_subnav(group_id=grp_id, active='recipient', urls=group_urls if group_urls is defined else None) }}
+
+  {% if rec %}
+    <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+      <section class="flex flex-col gap-6 lg:col-span-7" aria-labelledby="recipient-card-heading">
+        <div class="n-card flex flex-col gap-5 p-6">
+          <div class="flex flex-wrap items-center gap-4 border-b border-[var(--border-hairline)] pb-5">
+            {{ avatar(rec.avatar_key if rec.avatar_key else None, size='lg') }}
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+              <p class="text-xs text-[var(--ink-muted)]">Вы дарите подарок</p>
+              <h2 id="recipient-card-heading" class="text-xl font-semibold text-[var(--ink)]">{{ rec.display_name }}</h2>
+            </div>
+            <a href="{{ group_urls.chat if group_urls is defined and group_urls.chat else '/chat' }}" class="n-btn n-btn-secondary n-btn-sm">
+              {{ icon('chat', 15) }}<span>Написать анонимно</span>
+            </a>
+          </div>
+
+          <dl class="n-props border-t-0">
+            <div class="n-prop-row">
+              <dt class="n-prop-key">Предпочтения</dt>
+              <dd class="n-prop-val font-normal text-[var(--ink-body)]">{{ wl.preferences if wl and wl.preferences else 'Не указаны' }}</dd>
+            </div>
+            <div class="n-prop-row">
+              <dt class="n-prop-key">Что не дарить</dt>
+              <dd class="n-prop-val font-normal text-[var(--ink-body)]">{{ wl.unwanted_gifts if wl and wl.unwanted_gifts else 'Не указаны' }}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="flex flex-col gap-3.5">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 class="text-base font-semibold">Вишлист получателя</h3>
+            <span class="tabular-nums text-xs text-[var(--ink-muted)]">Позиций: {{ wl_items|length }}</span>
+          </div>
+
+          {% if wl_items %}
+            <ul class="m-0 list-none divide-y divide-[var(--border-soft)] rounded-xl border border-[var(--border-hairline)] p-0" role="list">
+              {% for item in wl_items %}
+                <li class="flex flex-col gap-1 p-5">
+                  <p class="text-sm font-semibold text-[var(--ink)]">{{ item.title }}</p>
+                  {% if item.description %}
+                    <p class="text-sm text-[var(--ink-secondary)]">{{ item.description }}</p>
+                  {% endif %}
+                  {% if item.product_url %}
+                    <a href="{{ item.product_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium">
+                      {{ icon('link', 13) }}<span>Перейти к товару</span>
+                    </a>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            {{ empty_state(
+              title='Вишлист получателя пуст',
+              description='Уточните детали в анонимном чате — ваше имя останется скрытым.',
+              icon_name='list'
+            ) }}
+          {% endif %}
+        </div>
+      </section>
+
+      <aside class="flex flex-col gap-5 lg:col-span-5" aria-label="Статус и раскрытие">
+        <section class="n-card flex flex-col gap-3.5 p-6">
+          <h2 class="text-sm font-semibold">Статус подарка</h2>
+          <p class="text-xs text-[var(--ink-muted)]">
+            Отметка обновит только общий прогресс группы без раскрытия пары.
+          </p>
+          <form method="post" action="{{ purchased_action if purchased_action is defined else '/groups/empty/gift/purchased' }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" name="desired_state" value="{{ 'false' if is_purchased else 'true' }}">
+            <button type="submit" class="n-btn {{ 'n-btn-secondary' if is_purchased else 'n-btn-primary' }} w-full">
+              {{ 'Подарок куплен ✓' if is_purchased else 'Отметить: подарок куплен' }}
+            </button>
+          </form>
+        </section>
+
+        <section class="n-card-surface flex flex-col gap-3.5 p-6">
+          <h2 class="text-sm font-semibold">Добровольное раскрытие</h2>
+          <p class="text-xs text-[var(--ink-muted)]">
+            В день вручения вы можете добровольно раскрыть своё имя получателю.
+          </p>
+          <button
+            type="button"
+            class="n-btn n-btn-secondary w-full"
+            data-dialog-open="reveal-self-dialog"
+            {% if not can_reveal or is_revealed %}disabled{% endif %}
+          >
+            {{ 'Имя раскрыто' if is_revealed else 'Раскрыть себя получателю' }}
+          </button>
+        </section>
+      </aside>
+    </div>
+  {% else %}
+    <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+      <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="recipient-empty-heading">
+        <div class="flex min-h-7 items-baseline justify-between gap-2">
+          <h2 id="recipient-empty-heading">Назначение</h2>
+        </div>
+        {{ empty_state(
+          title='Получатель ещё не назначен',
+          description='Имя получателя, его размеры, ограничения и вишлист появятся здесь сразу после проведения жеребьёвки.',
+          icon_name='gift',
+          primary_label='Заполнить мой вишлист',
+          primary_href=group_urls.wishlist if group_urls is defined and group_urls.wishlist else '/wishlist',
+          secondary_label='К обзору группы',
+          secondary_href=group_urls.detail if group_urls is defined and group_urls.detail else '/groups/empty',
+          extra_class='flex-1 justify-center'
+        ) }}
+      </section>
+
+      <aside class="flex flex-col gap-3.5 lg:col-span-5" aria-labelledby="giver-actions-heading">
+        <div class="flex min-h-7 items-baseline justify-between gap-2">
+          <h2 id="giver-actions-heading">Действия дарителя</h2>
+        </div>
+        <div class="n-card flex flex-1 flex-col justify-between gap-5 p-6">
+          <div class="flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold text-[var(--ink)]">Статус и раскрытие</h3>
+              {{ badge('Ожидание', variant='neutral') }}
+            </div>
+            <p class="text-xs leading-relaxed text-[var(--ink-muted)]">
+              Отметка покупки, анонимный чат и добровольное раскрытие станут активны после жеребьёвки.
+            </p>
+          </div>
+          <div class="flex flex-col gap-3">
+            <button type="button" class="n-btn n-btn-primary w-full" disabled>Отметить: подарок куплен</button>
+            <button type="button" class="n-btn n-btn-secondary w-full" disabled>Раскрыть себя в день вручения</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  {% endif %}
+</div>
+
+{{ confirm_dialog(
+  id='reveal-self-dialog',
+  title='Раскрыть своё имя получателю?',
+  body='После подтверждения ваш получатель увидит, что именно вы были его Тайным Сантой. Чужие пары останутся скрыты.',
+  confirm_label='Раскрыть себя',
+  cancel_label='Отмена',
+  form_action=reveal_action if reveal_action is defined else '/groups/empty/reveal',
+  confirm_variant='primary',
+  csrf_value=csrf_token() if csrf_token is defined else ''
+) }}
+{% endblock %}

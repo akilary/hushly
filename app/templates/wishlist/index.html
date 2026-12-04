@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import badge, field_input, field_textarea, empty_state, group_subnav %}
+
+{% set active_nav = 'wishlist' %}
+{% set page_crumb = 'Мой вишлист' %}
+{% set grp = group if group is defined and group else {} %}
+{% set grp_id = grp.get('id') %}
+{% set grp_name = grp.get('name') %}
+{% set grp_budget = grp.get('budget') %}
+{% set items = wishlist_items if wishlist_items is defined and wishlist_items else [] %}
+{% set prefs_val = preferences if preferences is defined and preferences else '' %}
+{% set unwanted_val = unwanted_gifts if unwanted_gifts is defined and unwanted_gifts else '' %}
+{% set is_closed = grp.get('status') == 'COMPLETED' %}
+
+{% block title %}Мой вишлист — Hushly{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-8">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-2">
+      <a href="{{ group_urls.detail if group_urls is defined and group_urls.detail else '/groups/empty' }}" class="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] no-underline hover:text-[var(--ink)]">
+        {{ icon('arrow-left', 15) }}<span>К странице группы</span>
+      </a>
+      <h1>Мой вишлист</h1>
+      <p class="text-sm text-[var(--ink-secondary)]">
+        Отдельный список для этой группы; виден только вашему Тайному Санте после жеребьёвки.
+        {% if grp_name %} Группа: <strong class="text-[var(--ink)]">{{ grp_name }}</strong>.{% endif %}
+      </p>
+    </div>
+    <div class="flex shrink-0 flex-wrap items-center gap-2.5">
+      {{ badge(('Бюджет: ' ~ grp_budget ~ ' KZT') if grp_budget else 'Бюджет: 0 KZT', variant='neutral') }}
+      <span class="tabular-nums text-xs text-[var(--ink-muted)]">Позиций: {{ items|length }}</span>
+    </div>
+  </div>
+
+  {{ group_subnav(group_id=grp_id, active='wishlist', urls=group_urls if group_urls is defined else None) }}
+
+  <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+    <section class="flex flex-col gap-3.5 lg:col-span-5" aria-labelledby="preferences-heading">
+      <div class="flex min-h-7 items-baseline justify-between gap-2">
+        <h2 id="preferences-heading">Размеры и ограничения</h2>
+      </div>
+
+      <form method="post" action="{{ preferences_action if preferences_action is defined else '/wishlist' }}" class="n-card flex flex-1 flex-col gap-5 p-6">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+        {{ field_textarea(
+          id='wl-preferences',
+          name='preferences',
+          label='Размеры и предпочтения',
+          value=prefs_val,
+          hint='Размеры одежды и обуви, любимые цвета, интересы.',
+          rows=3,
+          maxlength=500,
+          placeholder='Например, размер одежды или предпочтения по формату подарка',
+          disabled=is_closed
+        ) }}
+
+        {{ field_textarea(
+          id='wl-unwanted',
+          name='unwanted_gifts',
+          label='Что точно не дарить',
+          value=unwanted_val,
+          hint='Аллергии, нежелательные категории или ограничения.',
+          rows=3,
+          maxlength=500,
+          placeholder='Укажите ограничения, если они есть',
+          disabled=is_closed
+        ) }}
+
+        <div class="mt-auto pt-1">
+          <button type="submit" class="n-btn n-btn-secondary w-full" {% if is_closed %}disabled{% endif %}>
+            Сохранить предпочтения
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="add-item-heading">
+      <div class="flex min-h-7 items-baseline justify-between gap-2">
+        <h2 id="add-item-heading">Новая позиция</h2>
+      </div>
+
+      <form method="post" action="{{ item_action if item_action is defined else '/wishlist' }}" class="n-card flex flex-1 flex-col gap-5 p-6">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+        {{ field_input(
+          id='wl-title',
+          name='title',
+          label='Название подарка',
+          type='text',
+          value='',
+          hint='Короткое и понятное название желаемой вещи.',
+          required=True,
+          maxlength=120,
+          enterkeyhint='next',
+          placeholder='Введите название подарка',
+          disabled=is_closed,
+          client_error_text='Введите название позиции.'
+        ) }}
+
+        {{ field_textarea(
+          id='wl-description',
+          name='description',
+          label='Комментарий',
+          value='',
+          hint='Необязательно: цвет, модель, объём или другие детали.',
+          rows=3,
+          maxlength=400,
+          placeholder='Уточнения для дарителя',
+          disabled=is_closed
+        ) }}
+
+        {{ field_input(
+          id='wl-url',
+          name='product_url',
+          label='Ссылка на товар',
+          type='url',
+          value='',
+          hint='Необязательно: адрес формата https://…',
+          inputmode='url',
+          spellcheck='false',
+          enterkeyhint='done',
+          placeholder='https://',
+          disabled=is_closed,
+          client_error_text='Укажите корректную ссылку, начиная с https://'
+        ) }}
+
+        <div class="mt-auto pt-1">
+          <button type="submit" class="n-btn n-btn-primary" {% if is_closed %}disabled{% endif %}>
+            {{ icon('plus', 16) }}<span>Добавить в вишлист</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <section class="flex flex-col gap-3.5" aria-labelledby="wl-items-heading">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id="wl-items-heading">Список позиций</h2>
+      <span class="tabular-nums text-xs text-[var(--ink-muted)]">Всего: {{ items|length }}</span>
+    </div>
+
+    {% if items %}
+      <ul class="m-0 list-none divide-y divide-[var(--border-soft)] rounded-xl border border-[var(--border-hairline)] p-0" role="list">
+        {% for item in items %}
+          <li class="flex flex-col gap-2 p-5 sm:flex-row sm:items-start sm:justify-between">
+            <div class="flex min-w-0 flex-col gap-1">
+              <h3 class="text-sm font-semibold text-[var(--ink)]">{{ item.title }}</h3>
+              {% if item.description %}
+                <p class="text-sm text-[var(--ink-secondary)]">{{ item.description }}</p>
+              {% endif %}
+              {% if item.product_url %}
+                <a href="{{ item.product_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium">
+                  {{ icon('link', 13) }}<span>Открыть ссылку</span>
+                </a>
+              {% endif %}
+            </div>
+            {% if not is_closed and item.delete_url is defined %}
+              <form method="post" action="{{ item.delete_url }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                <button type="submit" class="n-btn n-btn-ghost n-btn-sm text-[var(--error-fg)]" aria-label="Удалить позицию {{ item.title }}">
+                  Удалить
+                </button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state(
+        title='Позиций пока нет',
+        description='Добавьте идеи подарков выше или укажите размеры и ограничения, чтобы дарителю было проще сориентироваться.',
+        icon_name='gift'
+      ) }}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

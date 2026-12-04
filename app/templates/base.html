@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      var s = localStorage.getItem("hushly-color-scheme");
+      var m = document.querySelector('meta[name="color-scheme"]');
+      if (s === "light" || s === "dark") {
+        if (m) m.content = s;
+        document.documentElement.setAttribute("data-theme", s === "dark" ? "hushly-dark" : "hushly-light");
+      }
+      if (localStorage.getItem("hushly-sidebar-collapsed") === "1") {
+        document.documentElement.setAttribute("data-sidebar-collapsed", "true");
+      }
+    } catch (e) {}
+  </script>
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>{% block title %}Hushly{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/hushly-mark.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="antialiased">
+  <a href="#main-content" class="skip-link visually-hidden">Перейти к основному содержимому</a>
+
+  {% block body_layout %}
+  <div class="n-workspace">
+    {% include "partials/navbar.html" %}
+
+    <div class="n-main-col">
+      <header class="n-topbar">
+        <div class="flex min-w-0 items-center gap-2">
+          <button
+            id="mobile-nav-open"
+            type="button"
+            class="n-btn n-btn-ghost n-btn-sm px-2 lg:hidden"
+            aria-label="Открыть боковое меню"
+            aria-expanded="false"
+            aria-controls="mobile-nav-dialog"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="n-btn n-btn-ghost n-btn-sm n-sidebar-expand-btn px-2"
+            data-sidebar-toggle
+            aria-label="Развернуть боковую панель"
+            aria-expanded="false"
+            aria-controls="desktop-sidebar"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <path d="M9 3v18"/>
+            </svg>
+          </button>
+
+          <nav aria-label="Навигационная цепочка" class="flex min-w-0 items-center gap-2 text-sm">
+            <a href="/" class="n-snow-zone inline-flex shrink-0 items-center gap-2 rounded-md px-1.5 py-1 font-medium text-[var(--ink)] no-underline hover:text-[var(--ink-deep)]">
+              <span class="n-snow-layer lg:hidden" aria-hidden="true">
+                <span class="n-flake" style="--x:18%;--size:3px;--dur:5.4s;--delay:0s;--drift:5px;--fall:30px;"></span>
+                <span class="n-flake" style="--x:54%;--size:2.5px;--dur:6.8s;--delay:1.9s;--drift:-4px;--fall:30px;"></span>
+                <span class="n-flake" style="--x:84%;--size:3px;--dur:6.0s;--delay:3.2s;--drift:4px;--fall:30px;"></span>
+              </span>
+              <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="20" height="20" class="relative z-[1] rounded-[4px] lg:hidden">
+              <span class="relative z-[1]">Hushly</span>
+            </a>
+            {% if page_crumb is defined and page_crumb %}
+              <span class="text-[var(--ink-muted)]" aria-hidden="true">/</span>
+              <span class="truncate text-[var(--ink-secondary)]">{{ page_crumb }}</span>
+            {% endif %}
+          </nav>
+        </div>
+
+        <div class="flex shrink-0 items-center gap-1.5">
+          {% block topbar_actions %}{% endblock %}
+
+          <button
+            type="button"
+            class="n-btn n-btn-ghost n-btn-sm px-2.5"
+            data-theme-toggle
+            aria-label="Переключить светлую или тёмную тему"
+          >
+            <span class="theme-show-in-light items-center gap-1.5">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+              <span class="hidden text-xs sm:inline">Тёмная</span>
+              <span class="visually-hidden">Включить тёмную тему</span>
+            </span>
+            <span class="theme-show-in-dark items-center gap-1.5">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+              </svg>
+              <span class="hidden text-xs sm:inline">Светлая</span>
+              <span class="visually-hidden">Включить светлую тему</span>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-content" tabindex="-1" class="flex-1">
+        <div class="n-doc n-page-enter {% block doc_width %}{% endblock %}">
+          <div id="flash-region" class="mb-6 flex flex-col gap-3 empty:hidden">
+            {% include "partials/flash.html" %}
+            <div id="htmx-alert-slot" aria-live="polite"></div>
+          </div>
+
+          {% block content %}{% endblock %}
+        </div>
+      </main>
+
+      <footer class="n-workspace-footer mt-auto border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 pt-5 lg:px-8">
+        <div class="mx-auto flex max-w-[58rem] flex-col gap-2 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:justify-between">
+          <span>Hushly · Анонимный обмен подарками</span>
+          <span>Пары защищены на сервере · Валюта бюджета: KZT</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+  {% endblock %}
+
+  <div id="n-toast-stack" class="n-toast-stack" aria-live="polite"></div>
+  <div id="hush-live-announcer" aria-live="polite" aria-atomic="true" class="visually-hidden"></div>
+
+  <script src="{{ url_for('static', filename='vendor/htmx.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='vendor/flatpickr/flatpickr.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='vendor/flatpickr/ru.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

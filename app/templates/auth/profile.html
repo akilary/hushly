@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import avatar, field_input, confirm_dialog %}
+
+{% set active_nav = 'profile' %}
+{% set page_crumb = 'Профиль' %}
+{% set prof = profile if profile is defined and profile else {} %}
+{% set display_name = form.name.data if form is defined and form and form.name is defined and form.name.data is not none else prof.get('display_name', '') %}
+{% set current_avatar = form.avatar_key.data if form is defined and form and form.avatar_key is defined and form.avatar_key.data else prof.get('avatar_key', '') %}
+{% set user_email = prof.get('email', '') %}
+{% set e_name = form.name.errors[0] if form is defined and form and form.name is defined and form.name.errors else None %}
+{% set avatar_choices = [
+  ('pine', 'pine', 'n-tone-mint', 'Зимняя ель'),
+  ('gift', 'gift', 'n-tone-peach', 'Подарок'),
+  ('snowflake', 'snowflake', 'n-tone-sky', 'Снежинка'),
+  ('star', 'star', 'n-tone-cream', 'Звезда'),
+  ('bell', 'bell', 'n-tone-lavender', 'Колокольчик'),
+  ('candy', 'candy', 'n-tone-rose', 'Зимний леденец'),
+  ('mug', 'mug', 'n-tone-neutral', 'Тёплая кружка'),
+  ('candle', 'candle', 'n-tone-teal', 'Свеча')
+] %}
+
+{% block title %}Профиль — Hushly{% endblock %}
+
+{% block content %}
+<div class="flex max-w-2xl flex-col gap-9">
+  <div class="flex flex-col gap-2">
+    <h1>Профиль</h1>
+    <p class="text-sm text-[var(--ink-secondary)]">
+      Отображаемое имя, векторный аватар профиля и настройки оформления.
+    </p>
+  </div>
+
+  <section aria-labelledby="profile-summary-heading" class="flex flex-wrap items-center gap-4 border-y border-[var(--border-hairline)] py-5">
+    <h2 id="profile-summary-heading" class="visually-hidden">Текущие данные</h2>
+    {{ avatar(current_avatar if current_avatar else None, size='lg') }}
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
+      <p class="text-base font-semibold text-[var(--ink)]">
+        {{ display_name if display_name else 'Имя не задано' }}
+      </p>
+      <p class="text-sm text-[var(--ink-muted)]">
+        Почта: <span class="text-[var(--ink-body)]">{{ user_email if user_email else '—' }}</span>
+      </p>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-3.5" aria-labelledby="profile-edit-heading">
+    <h2 id="profile-edit-heading">Основные данные</h2>
+
+    <form method="post" action="{{ form_action if form_action is defined else '/profile' }}" class="n-card flex flex-col gap-6 p-6">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+      {{ field_input(
+        id='profile-name',
+        name='name',
+        label='Отображаемое имя',
+        type='text',
+        value=display_name,
+        hint='Видно организатору и участникам ваших групп.',
+        error=e_name,
+        required=True,
+        autocomplete='name',
+        maxlength=80,
+        placeholder='Введите отображаемое имя',
+        client_error_text='Укажите отображаемое имя.'
+      ) }}
+
+      <fieldset class="flex flex-col gap-2.5 border-0 p-0">
+        <legend class="n-label">Аватар профиля</legend>
+        <p class="n-hint">Выберите векторную иконку в едином стиле интерфейса.</p>
+        <div class="flex flex-wrap gap-3 pt-1">
+          {% for key, ico, tone_cls, label_ru in avatar_choices %}
+            <label class="n-avatar-option {{ tone_cls }}" for="avatar-{{ key }}">
+              <input
+                type="radio"
+                id="avatar-{{ key }}"
+                name="avatar_key"
+                value="{{ key }}"
+                class="sr-only-control"
+                {% if current_avatar == key %}checked{% endif %}
+              >
+              {{ icon(ico, 20) }}
+              <span class="visually-hidden">{{ label_ru }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <div class="flex flex-wrap items-center gap-3 border-t border-[var(--border-hairline)] pt-5">
+        <button type="submit" class="n-btn n-btn-primary">Сохранить изменения</button>
+        <a href="/groups" class="n-btn n-btn-secondary">К группам</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="flex flex-col gap-3.5" aria-labelledby="appearance-heading">
+    <h2 id="appearance-heading">Оформление</h2>
+    <div class="n-card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <p class="text-sm font-medium text-[var(--ink)]">Цветовая тема интерфейса</p>
+        <p class="text-xs text-[var(--ink-muted)]">
+          По умолчанию повторяет системную (<span data-system-scheme-label>определяется ОС</span>).
+        </p>
+      </div>
+      <div class="n-theme-segmented shrink-0" role="group" aria-label="Выбор темы интерфейса">
+        <button type="button" class="n-theme-opt" data-theme-set="light" aria-pressed="false">
+          {{ icon('sun', 14) }}<span>Светлая</span>
+        </button>
+        <button type="button" class="n-theme-opt" data-theme-set="dark" aria-pressed="false">
+          {{ icon('moon', 14) }}<span>Тёмная</span>
+        </button>
+        <button type="button" class="n-theme-opt" data-theme-set="system" aria-pressed="true">
+          {{ icon('monitor', 14) }}<span>Система</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-3.5" aria-labelledby="danger-zone-heading">
+    <h2 id="danger-zone-heading" class="text-[var(--error-fg)]">Удаление аккаунта</h2>
+    <div class="n-card flex flex-col gap-4 border-[var(--error-border)]/60 p-6 sm:flex-row sm:items-center sm:justify-between">
+      <p class="max-w-md text-sm text-[var(--ink-secondary)]">
+        Учётные данные и персональный контент будут удалены без восстановления, текущая сессия завершится сразу.
+      </p>
+      <button type="button" class="n-btn n-btn-danger-outline shrink-0" data-dialog-open="delete-account-dialog">
+        Удалить аккаунт
+      </button>
+    </div>
+  </section>
+</div>
+
+{{ confirm_dialog(
+  id='delete-account-dialog',
+  title='Удалить аккаунт?',
+  body='Учётные данные и персональный контент будут удалены, а текущая сессия станет недействительной. Действие необратимо.',
+  confirm_label='Удалить аккаунт',
+  cancel_label='Отмена',
+  form_action=delete_action if delete_action is defined else '/profile/delete',
+  confirm_variant='danger',
+  csrf_value=csrf_token() if csrf_token is defined else ''
+) }}
+{% endblock %}
