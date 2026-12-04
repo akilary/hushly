@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
-{% from "partials/components.html" import avatar, field_input, confirm_dialog %}
+{% from "partials/components.html" import alert, avatar, field_input, confirm_dialog %}
 
 {% set active_nav = 'profile' %}
 {% set page_crumb = 'Профиль' %}
@@ -9,6 +9,7 @@
 {% set current_avatar = form.avatar_key.data if form is defined and form and form.avatar_key is defined and form.avatar_key.data else prof.get('avatar_key', '') %}
 {% set user_email = prof.get('email', '') %}
 {% set e_name = form.name.errors[0] if form is defined and form and form.name is defined and form.name.errors else None %}
+{% set e_avatar = form.avatar_key.errors[0] if form is defined and form and form.avatar_key is defined and form.avatar_key.errors else None %}
 {% set avatar_choices = [
   ('pine', 'pine', 'n-tone-mint', 'Зимняя ель'),
   ('gift', 'gift', 'n-tone-peach', 'Подарок'),
@@ -30,6 +31,10 @@
       Отображаемое имя, векторный аватар профиля и настройки оформления.
     </p>
   </div>
+
+  {% if form_error is defined and form_error %}
+    {{ alert(form_error, variant='error', title='Не удалось сохранить профиль') }}
+  {% endif %}
 
   <section aria-labelledby="profile-summary-heading" class="flex flex-wrap items-center gap-4 border-y border-[var(--border-hairline)] py-5">
     <h2 id="profile-summary-heading" class="visually-hidden">Текущие данные</h2>
@@ -84,6 +89,12 @@
             </label>
           {% endfor %}
         </div>
+        {% if e_avatar %}
+          <p class="n-field-error" data-server-error="true" role="alert">
+            <span class="mt-0.5 shrink-0">{{ icon('alert', 15) }}</span>
+            <span>{{ e_avatar }}</span>
+          </p>
+        {% endif %}
       </fieldset>
 
       <div class="flex flex-wrap items-center gap-3 border-t border-[var(--border-hairline)] pt-5">

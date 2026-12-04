@@ -219,7 +219,7 @@
     if (!xhr) return;
     if (xhr.status === 401) {
       const redirectUrl = xhr.getResponseHeader("HX-Redirect");
-      if (redirectUrl && redirectUrl.startsWith("/")) {
+      if (redirectUrl && redirectUrl.startsWith("/") && !redirectUrl.startsWith("//")) {
         window.location.assign(redirectUrl);
         return;
       }
