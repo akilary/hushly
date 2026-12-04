@@ -2,7 +2,7 @@
 
 Единый общий источник оперативного контекста для двух разработчиков и их ИИ-агентов. Самодостаточен: локальные документы нужны только для углубленной проверки. Официальное ТЗ и подтвержденные уточнения организаторов имеют приоритет над этим файлом.
 
-Обновлено: 04.12.2026, Sprint 0 (Claude Code): фундамент S0-A реализован, независимо проверен и опубликован.
+Обновлено: 05.12.2026, Sprint 0 (Antigravity / B): каркас UI S0-B реализован и проверен в ветке `feat/s0-b-ui` (статус REVIEW); фундамент S0-A в `main` (4ea448d).
 
 Метки решений: **[УТВ]** утверждено командой · **[ПРЕДЛ]** предложение · **[ОТКР]** открытый вопрос.
 
@@ -144,7 +144,7 @@ A — автор всех изменений моделей и единстве�
 ## 5. Current Sprint
 - **Этап:** Sprint 0 — Foundation.
 - **Цель S0:** запускаемый каркас (A) и общий адаптивный интерфейс (B); проверка на локальной тестовой PostgreSQL.
-- **Факт:** фундамент S0-A в репозитории (4ea448d), статус REVIEW. Интеграционная приемка на PostgreSQL и запуск на втором ПК отложены.
+- **Факт:** фундамент S0-A в репозитории (4ea448d), статус REVIEW; каркас UI S0-B готов в ветке `feat/s0-b-ui` (84f49c9, 1fcfe78, 4f39362), статус REVIEW. Интеграционная приемка на PostgreSQL, совместный рендер `base.html` в `create_app` и запуск на втором ПК отложены.
 - **Условия начала:** выполнены. S0-B может интегрироваться с фундаментом.
 - **Завершение S0:** выполнены критерии S0-A и S0-B и интеграция: страница на `base.html` отдается приложением из `create_app`.
 
@@ -156,7 +156,7 @@ A — автор всех изменений моделей и единстве�
 | ID | Задача | Кто / ИИ | Пр. | Статус | Нужно для начала | Нужно для интеграции | Блокирует |
 |---|---|---|---|---|---|---|---|
 | S0-A | Фундамент приложения | A / Claude Code; проверка Codex | P0 | REVIEW | выполнено | локальная тестовая PostgreSQL, второй ПК | приемка S1-M |
-| S0-B | Дизайн-система и каркас UI | B / Antigravity | P0 | READY | ветка от свежего `origin/main` | фундамент S0-A доступен | UI всех модулей |
+| S0-B | Дизайн-система и каркас UI | B / Antigravity | P0 | REVIEW | выполнено (`feat/s0-b-ui`) | слияние `feat/s0-b-ui` и проверка рендера в `create_app` | UI всех модулей |
 | S1-M | Модели User, Group, Membership, Invitation, первая миграция | A / Claude Code | P0 | BACKLOG | согласование полей, CTR-04 (CTR-05 DONE) | локальная тестовая PostgreSQL | интеграция S1-B, S2-B, S2-A |
 | S1-A | Алгоритм Куна и тесты | A / Claude Code | P0 | BLOCKED (REG-01) | REG-01, установленный pytest | S2-A | S2-A |
 | S1-B | Регистрация, вход, сессии, профиль | B / Antigravity | P0 | BACKLOG | S0-A | S1-M | интеграция S2-B |
@@ -179,7 +179,7 @@ A — автор всех изменений моделей и единстве�
 - пользовательские: 360 px и ПК, видимый фокус, контраст;
 - безопасность: нет CDN, нет обхода авторизации в `app/`;
 - сборка: записанная команда воспроизводит собранный CSS; при npm B просит A добавить `node_modules/` в `.gitignore`.
-Фактический прогресс B по S0-B не подтвержден: задача не начата, пока нет отчета.
+Фактический прогресс B по S0-B: дизайн-система, `base.html`, макросы, 13 экранов MVP в чистых empty states, локальный HTMX/Flatpickr/CSS и preview-тесты реализованы в ветке `feat/s0-b-ui` (статус REVIEW; ожидает слияния и интеграционной проверки с `create_app`).
 
 **S1-M** — `app/models.py`, `migrations/`. Код можно начинать после согласования полей и CTR-04/05 без применения миграций. Приемка: ограничения §4 проверены на PostgreSQL; первая ревизия применяется на чистой БД.
 **S1-A** — `app/services/draw.py`, `tests/test_draw.py`. Не зависит от S1-M. Приемка: 2/3/6 участников, исключения, невозможный граф, случайные наборы, неверный вход.
@@ -228,8 +228,11 @@ A — автор всех изменений моделей и единстве�
 - Ветка: `feat/s0-a-foundation` (4ea448d), влита в `main`.
 
 ### Разработчик B
-- Согласен с техническими решениями, распределением и контрактами (сообщил A). S0-B — READY; отчет о начале не получен.
-- Место для результатов Antigravity: задача, ветка, файлы, предлагаемые маршруты и переменные шаблонов, расхождения с §9.
+- Задача: S0-B — REVIEW: реализованы дизайн-система (Notion Light & Dark с зимними акцентами), `base.html`, переиспользуемые макросы, все 13 экранов MVP в чистых empty states, локальные ассеты (HTMX 2.0.11, Flatpickr 4.6.13, Tailwind CSS 4.3.5 + daisyUI 5.8.3) и preview-тесты (`6 passed`).
+- Ветка: `feat/s0-b-ui` (`84f49c9`, `1fcfe78`, merge с `origin/main` `4f39362`), отправлена на GitHub, ожидает ревью и слияния в `main`.
+- Файлы: `app/templates/base.html`, `landing.html`, `partials/` (`icons.html`, `components.html`, `navbar.html`, `flash.html`, `chat_panel.html`, `chat_shell.html`), `auth/` (`login.html`, `register.html`, `profile.html`), `groups/` (`index.html`, `new.html`, `detail.html`, `_invite.html`, `join.html`), `wishlist/index.html`, `draw/recipient.html`, `progress/index.html`, `notifications/index.html`; `app/static/css/` (`input.css`, собранный `app.css`), `app/static/js/app.js`, `app/static/images/hushly-mark.svg`, `app/static/vendor/` (`htmx.min.js`, `flatpickr/`); `package.json`, `package-lock.json`; `tests/preview/` (`app.py`, `test_templates.py`).
+- Сборка CSS: `npm run build:css` (`npm run sync:vendor` для обновления `app/static/vendor/`). В коммите `1fcfe78` также добавлены `node_modules/` и `npm-debug.log*` в `.gitignore` (на согласование A).
+- Контракты (§9): K5 выполнен полностью (`title`, `content`, `scripts`, `csrf_token()`, `current_user`, `X-CSRFToken`, 401/409/422, без CDN). Шаблоны используют безопасные словари/формы по K8–K9; `app/templates/chat/` оставлен за A (доступны `partials/chat_panel.html` и `partials/chat_shell.html`). Расхождений с §9 нет.
 
 ## 8. Dependencies
 
@@ -289,7 +292,7 @@ K1–K10 — **[УТВ]** (CTR-05..07 DONE). Реализация K10 ждет R
 **K5.**
 - `base.html`: блоки `title`, `content`, `scripts`; flash-сообщения.
 - HTMX локально: `app/static/vendor/htmx.min.js`; без CDN.
-- CSS: собранный `app/static/css/app.css` хранится в Git [УТВ], запуск приложения не требует сборки. Команда сборки и версии инструментов фиксируются в репозитории и воспроизводимы. [ОТКР] инструмент (npm или standalone CLI) выбирает B.
+- CSS: собранный `app/static/css/app.css` хранится в Git [УТВ], запуск приложения не требует сборки. Команда сборки и версии инструментов фиксируются в репозитории и воспроизводимы. Инструмент выбран B: npm (`tailwindcss` 4.3.5, `@tailwindcss/cli`, `daisyui` 5.8.3), команда сборки: `npm run build:css`.
 - CSRF: `<meta name="csrf-token" content="{{ csrf_token() }}">`; HTMX передает заголовок `X-CSRFToken`.
 - Ошибки HTMX: 401 с `HX-Redirect` ведет на вход; фрагменты 409 и 422 настраиваются на отображение (по умолчанию HTMX их не вставляет). Проверить обычный запрос и HTMX.
 - Preview в `tests/preview/` не зависит от `create_app`: свой Flask с `app/templates` и `app/static`, тестовые `csrf_token`, `current_user` и данные.
@@ -396,6 +399,7 @@ Claude Code и Codex не редактируют один файл одновр�
 - S0-A: `pytest` — 67 passed, 2 skipped (тесты PostgreSQL); `pytest --integration -m integration` без тестовой БД — 2 ожидаемые ошибки настройки.
 - Повторная независимая проверка Codex: открытых CRITICAL и HIGH нет.
 - `/health` на рабочей Supabase (только чтение) — проверял A.
+- S0-B (05.12.2026, ветка `feat/s0-b-ui`): `npm run build:css` — OK; `python -m unittest tests/preview/test_templates.py -v` — 6 passed (13 маршрутов 200, контракт K5/CSRF/401/409/422, проверка всех ссылок, без CDN); визуальная проверка в браузере (1280×800, 1280×720, 360×780; Light/Dark; 0 ошибок консоли и 0 px горизонтального переполнения).
 
 Не проверено: `SELECT 1` и `upgrade` на локальной тестовой PostgreSQL, чистая установка и запуск на втором ПК, Secure cookie через реальный HTTPS, совместный рендер `base.html` и HTMX (K5), email, производительность.
 
@@ -403,6 +407,11 @@ Claude Code и Codex не редактируют один файл одновр�
 
 ## 14. Handoff
 Новые записи добавлять сверху, чужие не удалять.
+
+**05.12.2026 · B · S0-B**
+- Каркас UI и шаблоны (`feat/s0-b-ui`: `84f49c9`, `1fcfe78`, merge `4f39362`): дизайн-система Notion Light & Dark с зимними акцентами, `base.html`, макросы (`partials/components.html`, `icons.html`, `navbar.html`, `flash.html`, `chat_panel.html`, `chat_shell.html`), 13 экранов MVP в чистых empty states, локальный HTMX (`2.0.11`) и Flatpickr (`4.6.13`), собранный `app/static/css/app.css`, `app/static/js/app.js`, превью и тесты в `tests/preview/`. Статус: REVIEW.
+- Проверки: `npm run build:css` — OK; `unittest tests/preview/test_templates.py` — 6 passed; визуальная проверка в браузере на 1280×800, 1280×720 и 360×780 (Light/Dark, 0 ошибок консоли). Совместный рендер `base.html` в `create_app` (S0-A) не запускался — остаётся на шаг интеграции после слияния `feat/s0-b-ui`.
+- Для A: в `feat/s0-b-ui` есть коммит `1fcfe78` (`node_modules/` и `npm-debug.log*` в `.gitignore`) — просим подтвердить при ревью PR; `app/templates/chat/` не трогали (подготовлены переиспользуемые `partials/chat_panel.html` и `partials/chat_shell.html`); модули A не изменялись.
 
 **04.12.2026 · A · S0-A**
 - Фундамент (4ea448d): `create_app`, конфигурация, расширения, миграции без ревизий, `GET /health`, тесты. Статус REVIEW.
@@ -436,7 +445,7 @@ Claude Code и Codex не редактируют один файл одновр�
 
 ## 15. Next Actions
 **A:** подготовить локальную тестовую PostgreSQL → приемка S0-A; согласовать поля и CTR-04 → S1-M.
-**B:** получить `origin/main` → настроить локальную копию (§17) → ветка `feat/s0-b-ui` → S0-B и проверка K5 с фундаментом → предложение по CTR-04.
+**B:** завершить ревью и слияние `feat/s0-b-ui` в `main` → проверить совместный рендер `base.html` в `create_app` (закрытие S0-B) → согласовать CTR-04 и перейти к S1-B.
 **Команда:** задать трекеру REG-01, REG-02, REG-03.
 
 ## 16. Правила ИИ-агентов и Git
