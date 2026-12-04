@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import badge, empty_state %}
+
+{% set active_nav = 'notifications' %}
+{% set page_crumb = 'Уведомления' %}
+{% set notif_list = notifications if notifications is defined and notifications else [] %}
+{% set active_filter = current_filter if current_filter is defined and current_filter else 'all' %}
+{% set unread_count = unread_notifications_count if unread_notifications_count is defined and unread_notifications_count else 0 %}
+
+{% block title %}Уведомления — Hushly{% endblock %}
+
+{% block content %}
+<div class="flex max-w-3xl flex-col gap-7">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-2">
+      <h1>Уведомления</h1>
+      <p class="text-sm text-[var(--ink-secondary)]">
+        События жеребьёвки, сообщения в анонимном чате и напоминания о приближении дня вручения.
+      </p>
+    </div>
+    {{ badge('Непрочитанных: ' ~ unread_count, variant='lavender' if unread_count > 0 else 'neutral') }}
+  </div>
+
+  <nav aria-label="Фильтр уведомлений" class="n-tabs">
+    <a href="/notifications?filter=all" class="n-tab" {% if active_filter == 'all' %}aria-current="page"{% endif %}>
+      <span>Все</span>
+      <span class="tabular-nums text-xs text-[var(--ink-muted)]">{{ notif_list|length }}</span>
+    </a>
+    <a href="/notifications?filter=unread" class="n-tab" {% if active_filter == 'unread' %}aria-current="page"{% endif %}>
+      <span>Непрочитанные</span>
+      <span class="tabular-nums text-xs text-[var(--ink-muted)]">{{ unread_count }}</span>
+    </a>
+  </nav>
+
+  <section aria-labelledby="notifications-feed-heading">
+    <h2 id="notifications-feed-heading" class="visually-hidden">Лента уведомлений</h2>
+
+    {% if notif_list %}
+      <ul class="m-0 list-none divide-y divide-[var(--border-soft)] rounded-xl border border-[var(--border-hairline)] p-0" role="list">
+        {% for n in notif_list %}
+          <li id="notification-{{ n.id }}" class="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                {{ badge(n.type_label if n.type_label else 'Событие', variant='peach' if not n.read_at else 'neutral') }}
+                <span class="tabular-nums text-xs text-[var(--ink-muted)]">{{ n.created_at if n.created_at else '' }}</span>
+              </div>
+              <p class="text-sm text-[var(--ink)]">{{ n.message }}</p>
+            </div>
+            {% if not n.read_at %}
+              <form
+                method="post"
+                action="/notifications/{{ n.id }}/read"
+                hx-post="/notifications/{{ n.id }}/read"
+                hx-target="#notification-{{ n.id }}"
+                hx-swap="outerHTML"
+              >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                <button type="submit" class="n-btn n-btn-secondary n-btn-sm">Прочитано</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state(
+        title='Новых уведомлений нет',
+        description='Здесь появятся сообщения о результатах жеребьёвки, новых ответах в анонимном чате и приближении даты вручения подарков.',
+        icon_name='bell',
+        primary_label='Открыть группы',
+        primary_href='/groups'
+      ) }}
+    {% endif %}
+  </section>
+
+  <section class="n-callout n-callout-cream" aria-labelledby="notification-types-heading">
+    <span class="mt-0.5 shrink-0">{{ icon('info', 17) }}</span>
+    <div class="flex flex-col gap-1">
+      <h2 id="notification-types-heading" class="text-sm font-semibold">Отслеживаемые события</h2>
+      <p class="text-xs leading-relaxed opacity-90">
+        Жеребьёвка (назначение или невозможность распределения) · Новое сообщение в анонимном чате · Напоминание о приближении вручения. Уведомления дублируются на почту и доступны внутри приложения.
+      </p>
+    </div>
+  </section>
+</div>
+{% endblock %}

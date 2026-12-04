@@ -1,0 +1,462 @@
+{% from "partials/icons.html" import icon %}
+
+{% macro button(label, variant='primary', size='md', type='button', href=None, icon_name=None, disabled=False, full_width=False, extra_class='', dialog_open=None, hx_post=None, hx_get=None, hx_target=None, hx_swap=None) %}
+  {%- set variant_map = {
+    'primary': 'n-btn-primary',
+    'dark': 'n-btn-dark',
+    'secondary': 'n-btn-secondary',
+    'ghost': 'n-btn-ghost',
+    'danger': 'n-btn-danger',
+    'danger-outline': 'n-btn-danger-outline'
+  } -%}
+  {%- set size_cls = ' n-btn-sm' if size == 'sm' else '' -%}
+  {%- set classes = 'n-btn ' ~ variant_map.get(variant, 'n-btn-primary') ~ size_cls ~ (' w-full' if full_width else '') ~ (' ' ~ extra_class if extra_class else '') -%}
+  {%- if href and not disabled -%}
+    <a href="{{ href }}" class="{{ classes }}">
+      {%- if icon_name -%}{{ icon(icon_name, 16) }}{%- endif -%}
+      <span>{{ label }}</span>
+    </a>
+  {%- else -%}
+    <button
+      type="{{ type }}"
+      class="{{ classes }}"
+      {% if disabled %}disabled{% endif %}
+      {% if dialog_open %}data-dialog-open="{{ dialog_open }}"{% endif %}
+      {% if hx_post %}hx-post="{{ hx_post }}"{% endif %}
+      {% if hx_get %}hx-get="{{ hx_get }}"{% endif %}
+      {% if hx_target %}hx-target="{{ hx_target }}"{% endif %}
+      {% if hx_swap %}hx-swap="{{ hx_swap }}"{% endif %}
+    >
+      {%- if hx_post or hx_get -%}<span class="htmx-indicator n-spinner" aria-hidden="true"></span>{%- endif -%}
+      {%- if icon_name -%}{{ icon(icon_name, 16) }}{%- endif -%}
+      <span>{{ label }}</span>
+    </button>
+  {%- endif -%}
+{% endmacro %}
+
+{% macro badge(label, variant='neutral', icon_name=None) %}
+  {%- set variant_map = {
+    'neutral': '',
+    'mint': 'n-tag-mint',
+    'pine': 'n-tag-mint',
+    'peach': 'n-tag-peach',
+    'gold': 'n-tag-peach',
+    'rose': 'n-tag-rose',
+    'error': 'n-tag-rose',
+    'lavender': 'n-tag-lavender',
+    'sky': 'n-tag-sky',
+    'info': 'n-tag-sky'
+  } -%}
+  <span class="n-tag {{ variant_map.get(variant, '') }}">
+    {%- if icon_name -%}{{ icon(icon_name, 13) }}{%- endif -%}
+    <span>{{ label }}</span>
+  </span>
+{% endmacro %}
+
+{% macro alert(message, variant='info', title=None, dismissible=False) %}
+  {%- set variant_map = {
+    'info': ('n-alert-info', 'info', 'Информация'),
+    'success': ('n-alert-success', 'check', 'Готово'),
+    'warning': ('n-alert-warning', 'alert', 'Внимание'),
+    'error': ('n-alert-error', 'alert', 'Ошибка'),
+    'danger': ('n-alert-error', 'alert', 'Ошибка')
+  } -%}
+  {%- set cfg = variant_map.get(variant, variant_map['info']) -%}
+  <div class="n-alert {{ cfg[0] }}" role="{{ 'alert' if variant in ('error', 'danger') else 'status' }}">
+    <span class="mt-0.5 shrink-0">{{ icon(cfg[1], 18) }}</span>
+    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+      {% if title %}<p class="font-semibold">{{ title }}</p>{% endif %}
+      <p class="text-sm">{{ message }}</p>
+    </div>
+    {% if dismissible %}
+      <button type="button" class="n-btn n-btn-ghost n-btn-sm -m-1.5 px-1.5" data-dismiss-alert aria-label="Скрыть сообщение">
+        {{ icon('x', 16) }}
+      </button>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro field_input(id, name, label, type='text', value='', hint=None, error=None, required=False, autocomplete=None, inputmode=None, enterkeyhint=None, pattern=None, minlength=None, maxlength=None, min=None, max=None, step=None, disabled=False, readonly=False, spellcheck=None, show_password_toggle=False, placeholder='', client_error_text='Проверьте корректность заполнения поля.') %}
+  {%- set has_error = error is not none and error != '' -%}
+  {%- set describedby_parts = [] -%}
+  {%- if hint -%}{% set _ = describedby_parts.append(id ~ '-hint') %}{%- endif -%}
+  {%- if has_error -%}{% set _ = describedby_parts.append(id ~ '-error') %}{%- endif -%}
+  <div class="n-field">
+    <label for="{{ id }}" class="n-label">
+      {{ label }}{% if required %} <span class="text-[var(--error-fg)]" aria-hidden="true">*</span>{% endif %}
+    </label>
+    {% if hint %}
+      <p id="{{ id }}-hint" class="n-hint">{{ hint }}</p>
+    {% endif %}
+    <div class="relative flex items-center">
+      <input
+        id="{{ id }}"
+        name="{{ name }}"
+        type="{{ type }}"
+        value="{{ value }}"
+        class="n-input {{ 'pr-11' if show_password_toggle else '' }}"
+        data-error="{{ id }}-error"
+        {% if describedby_parts %}aria-describedby="{{ describedby_parts|join(' ') }}"{% endif %}
+        {% if has_error %}aria-invalid="true" data-server-invalid="true"{% else %}aria-invalid="false"{% endif %}
+        {% if required %}required{% endif %}
+        {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+        {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+        {% if enterkeyhint %}enterkeyhint="{{ enterkeyhint }}"{% endif %}
+        {% if pattern %}pattern="{{ pattern }}"{% endif %}
+        {% if minlength is not none %}minlength="{{ minlength }}"{% endif %}
+        {% if maxlength is not none %}maxlength="{{ maxlength }}"{% endif %}
+        {% if min is not none %}min="{{ min }}"{% endif %}
+        {% if max is not none %}max="{{ max }}"{% endif %}
+        {% if step is not none %}step="{{ step }}"{% endif %}
+        {% if spellcheck is not none %}spellcheck="{{ spellcheck }}"{% endif %}
+        {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+        {% if disabled %}disabled{% endif %}
+        {% if readonly %}readonly{% endif %}
+      >
+      {% if show_password_toggle %}
+        <button
+          type="button"
+          class="n-btn n-btn-ghost n-btn-sm absolute end-1.5 min-h-[36px] min-w-[36px] px-2 text-[var(--ink-secondary)]"
+          data-password-toggle="{{ id }}"
+          aria-pressed="false"
+          aria-label="Показать пароль"
+        >
+          <span data-eye-on>{{ icon('eye', 17) }}</span>
+          <span data-eye-off class="hidden">{{ icon('eye-off', 17) }}</span>
+        </button>
+      {% endif %}
+    </div>
+    <p id="{{ id }}-error" class="n-field-error" {% if has_error %}data-server-error="true"{% endif %}>
+      <span class="mt-0.5 shrink-0">{{ icon('alert', 15) }}</span>
+      <span>{{ error if has_error else client_error_text }}</span>
+    </p>
+  </div>
+{% endmacro %}
+
+{% macro field_budget(id, name, label, value='', hint=None, error=None, required=True, min_val=500, step_val=1000, max_val=10000000, disabled=False, presets=None, client_error_text='Укажите положительную сумму в тенге (KZT).') %}
+  {%- set has_error = error is not none and error != '' -%}
+  {%- set describedby_parts = [] -%}
+  {%- if hint -%}{% set _ = describedby_parts.append(id ~ '-hint') %}{%- endif -%}
+  {%- if has_error -%}{% set _ = describedby_parts.append(id ~ '-error') %}{%- endif -%}
+  {%- set preset_values = presets if presets is not none else [3000, 5000, 10000, 15000, 20000] -%}
+  <div class="n-field">
+    <label for="{{ id }}" class="n-label">
+      {{ label }}{% if required %} <span class="text-[var(--error-fg)]" aria-hidden="true">*</span>{% endif %}
+    </label>
+    {% if hint %}
+      <p id="{{ id }}-hint" class="n-hint">{{ hint }}</p>
+    {% endif %}
+    <div class="n-stepper" data-stepper data-step="{{ step_val }}" data-min="{{ min_val }}" data-max="{{ max_val }}">
+      <button
+        type="button"
+        class="n-stepper-btn"
+        data-stepper-dec
+        aria-label="Уменьшить бюджет на {{ step_val }} KZT"
+        {% if disabled %}disabled{% endif %}
+      >
+        {{ icon('minus', 16) }}
+      </button>
+      <div class="n-stepper-mid">
+        <input
+          id="{{ id }}"
+          name="{{ name }}"
+          type="number"
+          inputmode="numeric"
+          min="{{ min_val }}"
+          max="{{ max_val }}"
+          step="1"
+          value="{{ value }}"
+          placeholder="0"
+          class="n-stepper-input"
+          data-error="{{ id }}-error"
+          {% if describedby_parts %}aria-describedby="{{ describedby_parts|join(' ') }}"{% endif %}
+          {% if has_error %}aria-invalid="true" data-server-invalid="true"{% else %}aria-invalid="false"{% endif %}
+          {% if required %}required{% endif %}
+          {% if disabled %}disabled{% endif %}
+        >
+        <span class="n-stepper-unit" aria-hidden="true">KZT</span>
+      </div>
+      <button
+        type="button"
+        class="n-stepper-btn"
+        data-stepper-inc
+        aria-label="Увеличить бюджет на {{ step_val }} KZT"
+        {% if disabled %}disabled{% endif %}
+      >
+        {{ icon('plus', 16) }}
+      </button>
+    </div>
+    {% if preset_values and not disabled %}
+      <div class="flex flex-wrap items-center gap-1.5 pt-1" role="group" aria-label="Быстрый выбор бюджета">
+        {% for amount in preset_values %}
+          <button
+            type="button"
+            class="n-preset-chip"
+            data-stepper-preset="{{ amount }}"
+            aria-pressed="false"
+          >{{ '{:,}'.format(amount).replace(',', ' ') }} ₸</button>
+        {% endfor %}
+      </div>
+    {% endif %}
+    <p id="{{ id }}-error" class="n-field-error" {% if has_error %}data-server-error="true"{% endif %}>
+      <span class="mt-0.5 shrink-0">{{ icon('alert', 15) }}</span>
+      <span>{{ error if has_error else client_error_text }}</span>
+    </p>
+  </div>
+{% endmacro %}
+
+{% macro field_datetime(id, name, label, value='', hint=None, error=None, required=True, date_end_selector=None, disabled=False, placeholder='Выберите дату и время', client_error_text='Выберите дату и время.') %}
+  {%- set has_error = error is not none and error != '' -%}
+  {%- set describedby_parts = [] -%}
+  {%- if hint -%}{% set _ = describedby_parts.append(id ~ '-hint') %}{%- endif -%}
+  {%- if has_error -%}{% set _ = describedby_parts.append(id ~ '-error') %}{%- endif -%}
+  <div class="n-field n-field-aligned">
+    <label for="{{ id }}" class="n-label">
+      {{ label }}{% if required %} <span class="text-[var(--error-fg)]" aria-hidden="true">*</span>{% endif %}
+    </label>
+    {% if hint %}
+      <p id="{{ id }}-hint" class="n-hint">{{ hint }}</p>
+    {% endif %}
+    <div class="n-field-control n-date-wrap">
+      <input
+        id="{{ id }}"
+        name="{{ name }}"
+        type="text"
+        value="{{ value }}"
+        placeholder="{{ placeholder }}"
+        class="n-input n-date-input"
+        data-datepicker="datetime"
+        {% if date_end_selector %}data-date-end="{{ date_end_selector }}"{% endif %}
+        data-error="{{ id }}-error"
+        {% if describedby_parts %}aria-describedby="{{ describedby_parts|join(' ') }}"{% endif %}
+        {% if has_error %}aria-invalid="true" data-server-invalid="true"{% else %}aria-invalid="false"{% endif %}
+        {% if required %}required{% endif %}
+        {% if disabled %}disabled{% endif %}
+      >
+      <span class="n-date-icon">{{ icon('calendar', 17) }}</span>
+    </div>
+    <p id="{{ id }}-error" class="n-field-error" {% if has_error %}data-server-error="true"{% endif %}>
+      <span class="mt-0.5 shrink-0">{{ icon('alert', 15) }}</span>
+      <span>{{ error if has_error else client_error_text }}</span>
+    </p>
+  </div>
+{% endmacro %}
+
+{% macro field_textarea(id, name, label, value='', hint=None, error=None, required=False, rows=3, maxlength=None, disabled=False, placeholder='', client_error_text='Проверьте корректность заполнения поля.') %}
+  {%- set has_error = error is not none and error != '' -%}
+  {%- set describedby_parts = [] -%}
+  {%- if hint -%}{% set _ = describedby_parts.append(id ~ '-hint') %}{%- endif -%}
+  {%- if has_error -%}{% set _ = describedby_parts.append(id ~ '-error') %}{%- endif -%}
+  <div class="n-field">
+    <div class="flex items-baseline justify-between gap-2">
+      <label for="{{ id }}" class="n-label">
+        {{ label }}{% if required %} <span class="text-[var(--error-fg)]" aria-hidden="true">*</span>{% endif %}
+      </label>
+      {% if maxlength is not none %}
+        <span class="n-char-count" data-char-count="{{ id }}" aria-hidden="true">0 / {{ maxlength }}</span>
+      {% endif %}
+    </div>
+    {% if hint %}
+      <p id="{{ id }}-hint" class="n-hint">{{ hint }}</p>
+    {% endif %}
+    <textarea
+      id="{{ id }}"
+      name="{{ name }}"
+      rows="{{ rows }}"
+      class="n-textarea"
+      data-error="{{ id }}-error"
+      {% if describedby_parts %}aria-describedby="{{ describedby_parts|join(' ') }}"{% endif %}
+      {% if has_error %}aria-invalid="true" data-server-invalid="true"{% else %}aria-invalid="false"{% endif %}
+      {% if required %}required{% endif %}
+      {% if maxlength is not none %}maxlength="{{ maxlength }}"{% endif %}
+      {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+      {% if disabled %}disabled{% endif %}
+    >{{ value }}</textarea>
+    <p id="{{ id }}-error" class="n-field-error" {% if has_error %}data-server-error="true"{% endif %}>
+      <span class="mt-0.5 shrink-0">{{ icon('alert', 15) }}</span>
+      <span>{{ error if has_error else client_error_text }}</span>
+    </p>
+  </div>
+{% endmacro %}
+
+{% macro password_strength(target_selector) %}
+  <div class="flex flex-col gap-2 pt-0.5" data-password-strength="{{ target_selector }}">
+    <div class="flex items-center justify-between gap-2 text-xs">
+      <span class="text-[var(--ink-muted)]">Надёжность пароля</span>
+      <span class="font-medium text-[var(--ink-secondary)]" data-pw-label>Не задан</span>
+    </div>
+    <div class="n-pw-bars" aria-hidden="true">
+      <span class="n-pw-bar"></span>
+      <span class="n-pw-bar"></span>
+      <span class="n-pw-bar"></span>
+      <span class="n-pw-bar"></span>
+    </div>
+    <div class="flex flex-wrap gap-x-4 gap-y-1">
+      <span class="n-pw-rule" data-pw-rule="len" data-met="false">{{ icon('check', 13) }}<span>От 8 символов</span></span>
+      <span class="n-pw-rule" data-pw-rule="case" data-met="false">{{ icon('check', 13) }}<span>Заглавные и строчные</span></span>
+      <span class="n-pw-rule" data-pw-rule="num" data-met="false">{{ icon('check', 13) }}<span>Цифра или символ</span></span>
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro htmx_skeleton(id, lines=3) %}
+  <div id="{{ id }}" class="htmx-indicator w-full flex-col gap-2.5 py-2" aria-hidden="true">
+    {% for i in range(lines) %}
+      <span class="n-skeleton h-3.5 {{ 'w-3/4' if loop.last else 'w-full' }}"></span>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro field_checkbox(id, name, label, hint=None, checked=False, value='1', disabled=False) %}
+  <div class="n-field">
+    <label for="{{ id }}" class="n-checkbox-row">
+      <input
+        id="{{ id }}"
+        name="{{ name }}"
+        type="checkbox"
+        value="{{ value }}"
+        class="n-checkbox"
+        {% if checked %}checked{% endif %}
+        {% if disabled %}disabled{% endif %}
+        {% if hint %}aria-describedby="{{ id }}-hint"{% endif %}
+      >
+      <span class="flex flex-col gap-0.5">
+        <span class="text-sm font-medium text-[var(--ink)]">{{ label }}</span>
+        {% if hint %}
+          <span id="{{ id }}-hint" class="text-xs text-[var(--ink-muted)]">{{ hint }}</span>
+        {% endif %}
+      </span>
+    </label>
+  </div>
+{% endmacro %}
+
+{% macro progress_meter(id, label, value=0, max_value=0, tone='primary', helper=None) %}
+  {%- set safe_value = value|int if value is not none else 0 -%}
+  {%- set safe_max = max_value|int if max_value is not none else 0 -%}
+  {%- set pct = ((safe_value * 100) // safe_max) if safe_max > 0 else 0 -%}
+  <div class="flex flex-col gap-2">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <label for="{{ id }}" class="text-sm font-medium text-[var(--ink)]">{{ label }}</label>
+      <span class="tabular-nums text-sm font-medium text-[var(--ink)]">
+        {{ safe_value }} / {{ safe_max }} <span class="text-xs text-[var(--ink-muted)]">({{ pct }}%)</span>
+      </span>
+    </div>
+    <progress
+      id="{{ id }}"
+      class="n-progress {{ 'n-progress-mint' if tone in ('mint', 'pine') else '' }}"
+      value="{{ safe_value if safe_max > 0 else 0 }}"
+      max="{{ safe_max if safe_max > 0 else 100 }}"
+    >{{ pct }}%</progress>
+    {% if helper %}
+      <p class="text-xs text-[var(--ink-muted)]">{{ helper }}</p>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro avatar(avatar_key=None, size='md', label=None) %}
+  {%- set avatar_map = {
+    'pine': ('pine', 'n-tone-mint'),
+    'tree': ('pine', 'n-tone-mint'),
+    'gift': ('gift', 'n-tone-peach'),
+    'snowflake': ('snowflake', 'n-tone-sky'),
+    'star': ('star', 'n-tone-cream'),
+    'bell': ('bell', 'n-tone-lavender'),
+    'candy': ('candy', 'n-tone-rose'),
+    'mug': ('mug', 'n-tone-neutral'),
+    'candle': ('candle', 'n-tone-teal')
+  } -%}
+  {%- set size_map = {
+    'sm': ('h-7 w-7', 15),
+    'md': ('h-9 w-9', 18),
+    'lg': ('h-12 w-12', 22)
+  } -%}
+  {%- set sz = size_map.get(size, size_map['md']) -%}
+  {%- set av = avatar_map.get(avatar_key) if avatar_key else None -%}
+  <span
+    class="n-avatar {{ sz[0] }} {{ av[1] ~ ' border-transparent' if av else '' }}"
+    {% if label %}role="img" aria-label="{{ label }}"{% else %}aria-hidden="true"{% endif %}
+  >
+    {% if av %}
+      {{ icon(av[0], sz[1]) }}
+    {% else %}
+      {{ icon('user', sz[1]) }}
+    {% endif %}
+  </span>
+{% endmacro %}
+
+{% macro empty_state(title, description, icon_name='gift', primary_label=None, primary_href=None, primary_dialog=None, secondary_label=None, secondary_href=None, extra_class='') %}
+  <div class="n-empty{% if extra_class %} {{ extra_class }}{% endif %}">
+    <div class="n-empty-icon">
+      {{ icon(icon_name, 19) }}
+    </div>
+    <div class="flex max-w-lg flex-col gap-1.5">
+      <h3 class="text-base font-semibold text-[var(--ink)]">{{ title }}</h3>
+      <p class="text-sm text-[var(--ink-secondary)]">{{ description }}</p>
+    </div>
+    {% if primary_label or secondary_label %}
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        {% if primary_label %}
+          {{ button(primary_label, variant='primary', href=primary_href, dialog_open=primary_dialog) }}
+        {% endif %}
+        {% if secondary_label %}
+          {{ button(secondary_label, variant='secondary', href=secondary_href) }}
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro group_subnav(group_id=None, active='detail', urls=None) %}
+  {%- set u = urls if urls is defined and urls else {} -%}
+  {%- set prefix = ('/groups/' ~ group_id) if group_id else '/groups/empty' -%}
+  <nav aria-label="Разделы группы" class="n-tabs">
+    <a href="{{ u.get('detail', prefix) }}" class="n-tab" {% if active == 'detail' %}aria-current="page"{% endif %}>
+      {{ icon('users', 15) }}<span>Обзор</span>
+    </a>
+    <a href="{{ u.get('wishlist', prefix ~ '/wishlist') }}" class="n-tab" {% if active == 'wishlist' %}aria-current="page"{% endif %}>
+      {{ icon('list', 15) }}<span>Мой вишлист</span>
+    </a>
+    <a href="{{ u.get('recipient', prefix ~ '/recipient') }}" class="n-tab" {% if active == 'recipient' %}aria-current="page"{% endif %}>
+      {{ icon('gift', 15) }}<span>Получатель</span>
+    </a>
+    <a href="{{ u.get('chat', prefix ~ '/chats') }}" class="n-tab" {% if active == 'chat' %}aria-current="page"{% endif %}>
+      {{ icon('chat', 15) }}<span>Анонимный чат</span>
+    </a>
+    <a href="{{ u.get('progress', prefix ~ '/progress') }}" class="n-tab" {% if active == 'progress' %}aria-current="page"{% endif %}>
+      {{ icon('chart', 15) }}<span>Прогресс</span>
+    </a>
+  </nav>
+{% endmacro %}
+
+{% macro confirm_dialog(id, title, body, confirm_label, cancel_label='Отмена', form_action=None, confirm_variant='danger', csrf_value='') %}
+  <dialog id="{{ id }}" class="n-modal" aria-labelledby="{{ id }}-title" closedby="any">
+    <div class="n-modal-box">
+      <div class="flex items-start justify-between gap-3">
+        <h2 id="{{ id }}-title" class="text-base font-semibold text-[var(--ink)]">{{ title }}</h2>
+        <button type="button" class="n-btn n-btn-ghost n-btn-sm -m-1.5 px-1.5" data-dialog-close aria-label="Закрыть окно">
+          {{ icon('x', 16) }}
+        </button>
+      </div>
+      <p class="text-sm text-[var(--ink-secondary)]">{{ body }}</p>
+      <div class="flex flex-wrap justify-end gap-2.5 pt-1">
+        <form method="dialog">
+          <button type="submit" value="cancel" class="n-btn n-btn-secondary n-btn-sm">{{ cancel_label }}</button>
+        </form>
+        {% if form_action %}
+          <form method="post" action="{{ form_action }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_value }}">
+            <button type="submit" class="n-btn n-btn-sm {{ 'n-btn-danger' if confirm_variant == 'danger' else 'n-btn-primary' }}">
+              {{ confirm_label }}
+            </button>
+          </form>
+        {% else %}
+          <form method="dialog">
+            <button type="submit" value="confirm" class="n-btn n-btn-sm {{ 'n-btn-danger' if confirm_variant == 'danger' else 'n-btn-primary' }}">
+              {{ confirm_label }}
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </dialog>
+{% endmacro %}

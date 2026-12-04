@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import badge, group_subnav %}
+{% from "partials/chat_panel.html" import anonymous_chat_panel %}
+
+{% set active_nav = 'chat' %}
+{% set page_crumb = 'Анонимный чат' %}
+{% set grp = group if group is defined and group else {} %}
+{% set grp_id = grp.get('id') %}
+{% set msg_list = messages if messages is defined and messages else [] %}
+
+{% block title %}Анонимный чат — Hushly{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-7">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-2">
+      <a href="{{ group_urls.detail if group_urls is defined and group_urls.detail else '/groups/empty' }}" class="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] no-underline hover:text-[var(--ink)]">
+        {{ icon('arrow-left', 15) }}<span>К странице группы</span>
+      </a>
+      <h1>Анонимный чат</h1>
+      <p class="text-sm text-[var(--ink-secondary)]">
+        Два отдельных канала: переписка с вашим получателем и с вашим Тайным Сантой.
+      </p>
+    </div>
+    {{ badge('Личность дарителя скрыта', variant='lavender', icon_name='shield') }}
+  </div>
+
+  {{ group_subnav(group_id=grp_id, active='chat', urls=group_urls if group_urls is defined else None) }}
+
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <aside class="flex flex-col gap-3.5 lg:col-span-4" aria-label="Каналы чата">
+      <div class="flex items-baseline justify-between gap-2">
+        <h2>Каналы</h2>
+        <span class="tabular-nums text-xs text-[var(--ink-muted)]">Активных: 0</span>
+      </div>
+
+      <div class="n-card flex flex-col gap-2.5 p-4">
+        <div class="flex flex-col gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-medium text-[var(--ink)]">Мой получатель</span>
+            {{ badge('Ожидание', variant='neutral') }}
+          </div>
+          <p class="text-xs text-[var(--ink-muted)]">Вы пишете анонимно как даритель.</p>
+        </div>
+        <div class="flex flex-col gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-medium text-[var(--ink)]">Мой Тайный Санта</span>
+            {{ badge('Ожидание', variant='neutral') }}
+          </div>
+          <p class="text-xs text-[var(--ink-muted)]">Имя отправителя не передаётся сервером.</p>
+        </div>
+      </div>
+    </aside>
+
+    <div class="flex flex-col gap-3.5 lg:col-span-8">
+      <h2>Переписка</h2>
+      {{ anonymous_chat_panel(
+        channel_label='Канал пока не активен',
+        messages=msg_list,
+        disabled=True,
+        csrf_value=csrf_token() if csrf_token is defined else ''
+      ) }}
+    </div>
+  </div>
+</div>
+{% endblock %}

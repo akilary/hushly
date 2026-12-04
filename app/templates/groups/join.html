@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import alert, field_input %}
+
+{% set active_nav = 'join' %}
+{% set page_crumb = 'Вступление' %}
+{% set grp = group if group is defined and group else {} %}
+{% set grp_name = grp.get('name') %}
+{% set grp_budget = grp.get('budget') %}
+{% set grp_exchange_at = grp.get('exchange_at') %}
+
+{% block title %}Вступление в группу — Hushly{% endblock %}
+{% block doc_width %}n-doc-narrow{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6 pt-2 sm:pt-6">
+  <div class="flex flex-col gap-2">
+    <h1>Вступление в группу</h1>
+    <p class="text-sm text-[var(--ink-secondary)]">
+      Проверьте условия обмена перед вступлением. Повторное вступление не создаёт дубликат.
+    </p>
+  </div>
+
+  {% if invite_error is defined and invite_error %}
+    {{ alert(invite_error, variant='error', title='Приглашение недействительно') }}
+  {% endif %}
+
+  <section class="n-card flex flex-col gap-5 p-6 sm:p-7" aria-labelledby="join-summary-heading">
+    <h2 id="join-summary-heading" class="text-base font-semibold">
+      {{ grp_name if grp_name else 'Приглашение ещё не выбрано' }}
+    </h2>
+
+    <dl class="n-props">
+      <div class="n-prop-row">
+        <dt class="n-prop-key">{{ icon('wallet', 15) }}<span>Бюджет</span></dt>
+        <dd class="n-prop-val tabular-nums">{{ (grp_budget ~ ' KZT') if grp_budget else '—' }}</dd>
+      </div>
+      <div class="n-prop-row">
+        <dt class="n-prop-key">{{ icon('gift', 15) }}<span>Вручение</span></dt>
+        <dd class="n-prop-val tabular-nums">{{ grp_exchange_at if grp_exchange_at else '—' }}</dd>
+      </div>
+    </dl>
+
+    {% if grp_name %}
+      <form method="post" action="{{ join_action if join_action is defined else '/join/empty' }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <button type="submit" class="n-btn n-btn-primary w-full">Вступить в группу</button>
+      </form>
+    {% else %}
+      <form method="get" action="{{ lookup_action if lookup_action is defined else '/join/empty' }}" class="flex flex-col gap-4">
+        {{ field_input(
+          id='invite-code-input',
+          name='token',
+          label='Код приглашения',
+          type='text',
+          value='',
+          hint='Вставьте код от организатора или перейдите по прямой ссылке.',
+          required=True,
+          spellcheck='false',
+          enterkeyhint='done',
+          placeholder='Введите код приглашения',
+          client_error_text='Введите код приглашения.'
+        ) }}
+        <button type="submit" class="n-btn n-btn-primary w-full">Проверить приглашение</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <p class="text-sm text-[var(--ink-secondary)]">
+    <a href="/groups" class="font-medium">Вернуться к списку групп</a>
+  </p>
+</div>
+{% endblock %}

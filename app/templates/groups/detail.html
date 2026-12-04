@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import badge, alert, avatar, empty_state, progress_meter, group_subnav, confirm_dialog %}
+
+{% set active_nav = 'group_detail' %}
+{% set grp = group if group is defined and group else {} %}
+{% set grp_id = grp.get('id') %}
+{% set grp_name = grp.get('name') %}
+{% set page_crumb = grp_name if grp_name else 'Событие и состав' %}
+{% set grp_status = grp.get('status') %}
+{% set grp_budget = grp.get('budget') %}
+{% set grp_draw_at = grp.get('draw_at') %}
+{% set grp_exchange_at = grp.get('exchange_at') %}
+{% set role = my_role if my_role is defined and my_role else 'organizer' %}
+{% set member_list = members if members is defined and members else [] %}
+{% set exclusion_list = exclusions if exclusions is defined and exclusions else [] %}
+{% set prog = progress if progress is defined and progress else {} %}
+{% set members_count = member_list|length %}
+{% set purchased_count = prog.get('purchased', 0) %}
+{% set received_count = prog.get('received', 0) %}
+{% set total_assignments = prog.get('total', 0) %}
+{% set status_labels = {
+  'OPEN': ('Открыта', 'peach'),
+  'DRAWN': ('Жеребьёвка проведена', 'sky'),
+  'EXCHANGE': ('День вручения', 'mint'),
+  'COMPLETED': ('Завершена', 'mint')
+} %}
+{% set status_meta = status_labels.get(grp_status, ('Статус не задан', 'neutral')) %}
+
+{% block title %}{{ grp_name if grp_name else 'Событие и состав' }} — Hushly{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-8">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-2">
+      <a href="/groups" class="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] no-underline hover:text-[var(--ink)]">
+        {{ icon('arrow-left', 15) }}<span>Мои группы</span>
+      </a>
+      <h1>{{ grp_name if grp_name else 'Группа не выбрана' }}</h1>
+    </div>
+
+    <div class="flex shrink-0 flex-wrap items-center gap-2.5">
+      <a href="{{ group_urls.wishlist if group_urls is defined and group_urls.wishlist else '/wishlist' }}" class="n-btn n-btn-secondary">
+        Мой вишлист
+      </a>
+      {% if role == 'organizer' %}
+        <button
+          type="button"
+          class="n-btn n-btn-primary"
+          data-dialog-open="run-draw-dialog"
+          {% if members_count < 2 or (grp_status and grp_status != 'OPEN') %}disabled{% endif %}
+        >
+          Запустить жеребьёвку
+        </button>
+      {% endif %}
+    </div>
+  </div>
+
+  {{ group_subnav(group_id=grp_id, active='detail', urls=group_urls if group_urls is defined else None) }}
+
+  <section aria-label="Свойства группы">
+    <dl class="n-props">
+      <div class="n-prop-row">
+        <dt class="n-prop-key">{{ icon('snowflake', 15) }}<span>Статус</span></dt>
+        <dd class="n-prop-val flex flex-wrap items-center gap-2">
+          {{ badge(status_meta[0], variant=status_meta[1]) }}
+          {{ badge('Организатор' if role == 'organizer' else 'Участник', variant='neutral') }}
+        </dd>
+      </div>
+      <div class="n-prop-row">
+        <dt class="n-prop-key">{{ icon('wallet', 15) }}<span>Бюджет</span></dt>
+        <dd class="n-prop-val tabular-nums">{{ (grp_budget ~ ' KZT') if grp_budget else '0 KZT' }}</dd>
+      </div>
+      <div class="n-prop-row">
+        <dt class="n-prop-key">{{ icon('users', 15) }}<span>Участники</span></dt>
+        <dd class="n-prop-val tabular-nums">{{ members_count }} <span class="font-normal text-[var(--ink-muted)]">(минимум 2 для жеребьёвки)</span></dd>
+      </div>
+      <div class="n-prop-row">
+        <dt class="n-prop-key">{{ icon('calendar', 15) }}<span>Жеребьёвка</span></dt>
+        <dd class="n-prop-val tabular-nums">{{ grp_draw_at if grp_draw_at else '—' }}</dd>
+      </div>
+      <div class="n-prop-row">
+        <dt class="n-prop-key">{{ icon('gift', 15) }}<span>Вручение</span></dt>
+        <dd class="n-prop-val tabular-nums">{{ grp_exchange_at if grp_exchange_at else '—' }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  {% if draw_error is defined and draw_error %}
+    {{ alert(draw_error, variant='error', title='Жеребьёвка не выполнена') }}
+  {% endif %}
+
+  {# Row 1: Участники + Приглашение (или Общий прогресс для обычного участника) #}
+  <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+    <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="members-heading">
+      <div class="flex min-h-7 flex-wrap items-baseline justify-between gap-2">
+        <h2 id="members-heading">Участники</h2>
+        <span class="tabular-nums text-xs text-[var(--ink-muted)]">Всего: {{ members_count }}</span>
+      </div>
+
+      {% if member_list %}
+        <div class="n-table-wrap flex-1">
+          <table class="n-table">
+            <caption class="visually-hidden">Участники группы</caption>
+            <thead>
+              <tr>
+                <th scope="col">Имя</th>
+                <th scope="col">Роль</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in member_list %}
+                <tr>
+                  <td>
+                    <div class="flex items-center gap-2.5">
+                      {{ avatar(m.avatar_key if m.avatar_key else None, size='sm') }}
+                      <span class="font-medium">{{ m.display_name }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    {{ badge('Организатор' if m.role == 'organizer' else 'Участник', variant='lavender' if m.role == 'organizer' else 'neutral') }}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {{ empty_state(
+          title='Участников пока нет',
+          description='Создайте ссылку-приглашение и отправьте её коллегам или друзьям. После вступления список заполнится автоматически; чужие пары не раскрываются.',
+          icon_name='users',
+          extra_class='flex-1 justify-center'
+        ) }}
+      {% endif %}
+    </section>
+
+    {% if role == 'organizer' %}
+      <section class="flex flex-col gap-3.5 lg:col-span-5" aria-labelledby="invite-section-heading">
+        <div class="flex min-h-7 items-baseline justify-between gap-2">
+          <h2 id="invite-section-heading">Приглашение</h2>
+        </div>
+        <div class="n-card flex flex-1 flex-col p-6">
+          {% with group_status=grp_status %}
+            {% include "groups/_invite.html" %}
+          {% endwith %}
+        </div>
+      </section>
+    {% else %}
+      <section class="flex flex-col gap-3.5 lg:col-span-5" aria-labelledby="group-progress-summary">
+        <div class="flex min-h-7 items-center justify-between gap-2">
+          <h2 id="group-progress-summary">Общий прогресс</h2>
+          {{ badge('Без имён пар', variant='neutral') }}
+        </div>
+        <div class="n-card-surface flex flex-1 flex-col justify-center gap-5 p-6">
+          {{ progress_meter('detail-purchased-meter', 'Подарки куплены', purchased_count, total_assignments, tone='primary') }}
+          {{ progress_meter('detail-received-meter', 'Подарки получены', received_count, total_assignments, tone='mint') }}
+        </div>
+      </section>
+    {% endif %}
+  </div>
+
+  {% if role == 'organizer' %}
+    {# Row 2: Двусторонние исключения + Общий прогресс — выровнены в один ряд #}
+    <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+      <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="exclusions-heading">
+        <div class="flex min-h-7 flex-wrap items-baseline justify-between gap-2">
+          <h2 id="exclusions-heading">Двусторонние исключения</h2>
+          <span class="tabular-nums text-xs text-[var(--ink-muted)]">Пар: {{ exclusion_list|length }}</span>
+        </div>
+
+        {% if exclusion_list %}
+          <ul class="m-0 flex-1 list-none divide-y divide-[var(--border-soft)] rounded-xl border border-[var(--border-hairline)] p-0" role="list">
+            {% for ex in exclusion_list %}
+              <li class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                <span>{{ ex.member_a_name }} ↔ {{ ex.member_b_name }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          {{ empty_state(
+            title='Исключения не заданы',
+            description='Когда в группе будет не менее 2 участников, здесь можно запретить взаимное назначение конкретным парам до запуска жеребьёвки.',
+            icon_name='ban',
+            extra_class='flex-1 justify-center'
+          ) }}
+        {% endif %}
+      </section>
+
+      <section class="flex flex-col gap-3.5 lg:col-span-5" aria-labelledby="group-progress-summary">
+        <div class="flex min-h-7 items-center justify-between gap-2">
+          <h2 id="group-progress-summary">Общий прогресс</h2>
+          {{ badge('Без имён пар', variant='neutral') }}
+        </div>
+        <div class="n-card-surface flex flex-1 flex-col justify-center gap-5 p-6">
+          {{ progress_meter('detail-purchased-meter', 'Подарки куплены', purchased_count, total_assignments, tone='primary') }}
+          {{ progress_meter('detail-received-meter', 'Подарки получены', received_count, total_assignments, tone='mint') }}
+        </div>
+      </section>
+    </div>
+  {% endif %}
+</div>
+
+{{ confirm_dialog(
+  id='run-draw-dialog',
+  title='Запустить жеребьёвку?',
+  body='После распределения пар нельзя добавлять новых участников, менять бюджет, править исключения или повторять жеребьёвку.',
+  confirm_label='Запустить жеребьёвку',
+  cancel_label='Отмена',
+  form_action=draw_action if draw_action is defined else '/groups/empty/draw',
+  confirm_variant='primary',
+  csrf_value=csrf_token() if csrf_token is defined else ''
+) }}
+{% endblock %}
