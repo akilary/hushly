@@ -243,7 +243,7 @@
   </div>
 {% endmacro %}
 
-{% macro field_textarea(id, name, label, value='', hint=None, error=None, required=False, rows=3, maxlength=None, max_chars=None, disabled=False, placeholder='', client_error_text='Проверьте корректность заполнения поля.') %}
+{% macro field_textarea(id, name, label, value='', hint=None, error=None, required=False, rows=3, maxlength=None, max_chars=None, disabled=False, placeholder='', client_error_text='Проверьте корректность заполнения поля.', compact=False, submit_on_enter=False, autofocus=False) %}
   {%- set has_error = error is not none and error != '' -%}
   {%- set describedby_parts = [] -%}
   {%- if hint -%}{% set _ = describedby_parts.append(id ~ '-hint') %}{%- endif -%}
@@ -265,7 +265,7 @@
       id="{{ id }}"
       name="{{ name }}"
       rows="{{ rows }}"
-      class="n-textarea"
+      class="n-textarea{% if compact %} n-textarea-compact{% endif %}"
       data-error="{{ id }}-error"
       {% if describedby_parts %}aria-describedby="{{ describedby_parts|join(' ') }}"{% endif %}
       {% if has_error %}aria-invalid="true" data-server-invalid="true"{% else %}aria-invalid="false"{% endif %}
@@ -274,6 +274,8 @@
       {% if max_chars is not none %}data-max-chars="{{ max_chars }}"{% endif %}
       {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
       {% if disabled %}disabled{% endif %}
+      {% if submit_on_enter %}data-ime-submit{% endif %}
+      {% if autofocus %}autofocus{% endif %}
     >{# HTML отбрасывает первый перевод строки внутри textarea: добавляем запасной, чтобы сохранить введенный #}{{ "\n" }}{{ value }}</textarea>
     <p id="{{ id }}-error" class="n-field-error" {% if has_error %}data-server-error="true"{% endif %}>
       <span class="mt-0.5 shrink-0">{{ icon('alert', 15) }}</span>

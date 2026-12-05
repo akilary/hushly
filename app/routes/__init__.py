@@ -1,6 +1,6 @@
 from flask import Flask
 
-from app.routes import auth, draw, groups, health, wishlists
+from app.routes import auth, chat, draw, groups, health, wishlists
 
 
 def register_blueprints(app: Flask) -> None:
@@ -10,3 +10,4 @@ def register_blueprints(app: Flask) -> None:
     groups.register_groups(app)
     app.register_blueprint(draw.bp)
     app.register_blueprint(wishlists.bp)
+    app.register_blueprint(chat.bp)

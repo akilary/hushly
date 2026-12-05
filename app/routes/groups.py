@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from flask import Blueprint, Flask, Response, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from app.extensions import login_manager
+from app.extensions import db, login_manager
 from app.services import groups as group_service
 from app.services.groups import (
     GroupConflictError,
@@ -38,6 +38,14 @@ def group_urls(group_id: uuid.UUID) -> dict[str, str | None]:
         "chat": url_for("chat.index", group_id=group_id) if "chat.index" in views else None,
         "progress": url_for("progress.index", group_id=group_id) if "progress.index" in views else None,
     }
+
+
+def writer_id() -> uuid.UUID:
+    user_id = current_user.id
+    # K11: user_loader уже открыл транзакцию, а запись должна начинаться с блокировки группы.
+    # close() ничего не коммитит и не сбрасывает загруженные поля current_user, поэтому повторного SELECT нет
+    db.session.close()
+    return user_id
 
 
 def _invite_context(

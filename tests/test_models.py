@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateTable
 
 from app.extensions import db
-from app.models import Group, Invitation, Membership, Notification, User, WishlistItem, load_user
+from app.models import Group, Invitation, Membership, Message, Notification, User, WishlistItem, load_user
 
 NOW = datetime(2026, 12, 5, 12, tzinfo=UTC)
 
@@ -66,6 +66,7 @@ def test_models_are_registered_for_migrations(app):
         "assignments",
         "notifications",
         "wishlist_items",
+        "messages",
     }
 
 
@@ -87,6 +88,7 @@ def test_postgresql_ddl_uses_agreed_types(app):
         (Invitation, "created_at", True),
         (Notification, "created_at", True),
         (WishlistItem, "created_at", True),
+        (Message, "created_at", True),
     ],
 )
 def test_postgresql_ddl_timestamp_defaults(model, column, server_default):

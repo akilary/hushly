@@ -20,6 +20,9 @@ pytestmark = pytest.mark.integration
 PREVIOUS = "eb909a8b5cdf"
 PROTECTION = ScriptDirectory(MIGRATIONS).get_revision("6415816e0823")
 WISHLIST = "565ecd547379"
+MESSAGES = "92ad4577e441"
+# Таблица следующей ревизии: предыдущая ревизия, своя ревизия и метка отказа
+NEW_TABLES = {"wishlist_items": (PROTECTION.revision, WISHLIST, "S3-M"), "messages": (WISHLIST, MESSAGES, "S3-A")}
 # Таблицы самой ревизии; таблицы следующих миграций она не закрывает
 PROTECTED_TABLES = set(PROTECTION.module.TABLES)
 TABLE_LIST = PROTECTION.module.TABLE_LIST
@@ -392,18 +395,27 @@ def test_upgrade_rejects_unexpected_rls_settings(previous_revision, statement):
 
 
 @pytest.mark.parametrize("role", API_ROLES)
-def test_api_role_cannot_read_wishlist(supabase, role):
-    assert_denied(supabase, role, "wishlist_items")
+@pytest.mark.parametrize("table", NEW_TABLES)
+def test_api_role_cannot_read_new_table(supabase, role, table):
+    assert_denied(supabase, role, table)
 
 
-@pytest.fixture
-def before_wishlist(previous_revision):
-    upgrade(directory=MIGRATIONS, revision=PROTECTION.revision)
-    return previous_revision
+@pytest.fixture(params=NEW_TABLES)
+def before_table(request, previous_revision):
+    source, target, label = NEW_TABLES[request.param]
+    upgrade(directory=MIGRATIONS, revision=source)
+    return SimpleNamespace(
+        engine=previous_revision.engine,
+        roles=previous_revision.roles,
+        name=request.param,
+        source=source,
+        target=target,
+        label=label,
+    )
 
 
-def test_wishlist_revision_revokes_direct_default_grants(before_wishlist):
-    engine = before_wishlist.engine
+def test_table_revision_revokes_direct_default_grants(before_table):
+    engine = before_table.engine
     with engine.begin() as connection:
         execute(
             connection,
@@ -412,14 +424,14 @@ def test_wishlist_revision_revokes_direct_default_grants(before_wishlist):
             "ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO anon",
         )
 
-    upgrade(directory=MIGRATIONS, revision=WISHLIST)
+    upgrade(directory=MIGRATIONS, revision=before_table.target)
 
     with engine.connect() as connection:
-        assert "wishlist_items" in rls_flags(connection)
+        assert before_table.name in rls_flags(connection)
         assert_protected(connection)
 
 
-WISHLIST_ACCESS = {
+NEW_TABLE_ACCESS = {
     "inherited": [*path(INHERIT_ONLY), "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {reader}"],
     "set-only": [*path(SET_ONLY), "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {reader}"],
     "set-then-inherit": [*path(SET_ONLY, INHERIT_ONLY), "ALTER DEFAULT PRIVILEGES GRANT INSERT ON TABLES TO {reader}"],
@@ -430,27 +442,27 @@ WISHLIST_ACCESS = {
 }
 
 
-@pytest.mark.parametrize("name", WISHLIST_ACCESS)
-def test_wishlist_revision_rejects_remaining_access(before_wishlist, name):
-    engine = before_wishlist.engine
+@pytest.mark.parametrize("name", NEW_TABLE_ACCESS)
+def test_table_revision_rejects_remaining_access(before_table, name):
+    engine = before_table.engine
     with engine.begin() as connection:
         if name.startswith("maintain") and connection.dialect.server_version_info < (17,):
             pytest.skip("MAINTAIN появилось в PostgreSQL 17")
-        execute(connection, *fill(WISHLIST_ACCESS[name], before_wishlist.roles))
+        execute(connection, *fill(NEW_TABLE_ACCESS[name], before_table.roles))
 
-    assert_upgrade_rejected(engine, "S3-M", source=PROTECTION.revision, target=WISHLIST)
+    assert_upgrade_rejected(engine, before_table.label, source=before_table.source, target=before_table.target)
 
 
-def test_wishlist_revision_ignores_unreachable_role(before_wishlist):
-    engine = before_wishlist.engine
+def test_table_revision_ignores_unreachable_role(before_table):
+    engine = before_table.engine
     statements = [*path(NO_ACCESS), "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {reader}"]
     with engine.begin() as connection:
-        execute(connection, *fill(statements, before_wishlist.roles))
+        execute(connection, *fill(statements, before_table.roles))
 
-    upgrade(directory=MIGRATIONS, revision=WISHLIST)
+    upgrade(directory=MIGRATIONS, revision=before_table.target)
 
     with engine.connect() as connection:
-        assert snapshot(connection)["revision"] == [(WISHLIST,)]
+        assert snapshot(connection)["revision"] == [(before_table.target,)]
         assert_protected(connection)
 
 

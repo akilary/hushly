@@ -5,8 +5,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from werkzeug.exceptions import NotFound
 
-from app.extensions import db
-from app.routes.groups import group_urls
+from app.routes.groups import group_urls, writer_id
 from app.services import wishlists as wishlist_service
 from app.services.groups import GroupConflictError, GroupNotFoundError
 from app.services.wishlists import ITEM_LIMITS, PREFERENCE_LIMITS, WishlistValidationError
@@ -29,14 +28,6 @@ def render_page(group_id: uuid.UUID, status: int = 200, **form_context):
     context = wishlist_service.wishlist_view(group_id, current_user.id)
     page = render_template("wishlist/index.html", **context, **form_context, group_urls=group_urls(group_id))
     return page, status
-
-
-def writer_id() -> uuid.UUID:
-    user_id = current_user.id
-    # K11: user_loader уже открыл транзакцию, а запись должна начинаться с блокировки группы.
-    # close() ничего не коммитит и не сбрасывает загруженные поля current_user, поэтому повторного SELECT нет
-    db.session.close()
-    return user_id
 
 
 def submitted(fields: dict) -> dict[str, str]:

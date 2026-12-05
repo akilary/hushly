@@ -152,6 +152,25 @@ class Assignment(db.Model):
     revealed_at: Mapped[datetime | None] = timestamp()
 
 
+class Message(db.Model):
+    __tablename__ = "messages"
+    __table_args__ = (
+        CheckConstraint("seq >= 1", name="ck_messages_seq"),
+        CheckConstraint("sender_role IN ('giver', 'receiver')", name="ck_messages_sender_role"),
+        UniqueConstraint("assignment_id", "seq", name="uq_messages_assignment_seq"),
+        UniqueConstraint("assignment_id", "sender_role", "client_token", name="uq_messages_assignment_token"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    assignment_id: Mapped[uuid.UUID] = mapped_column(db.ForeignKey("assignments.id"))
+    # Номер внутри переписки: порядок и cursor; created_at их не задает
+    seq: Mapped[int]
+    sender_role: Mapped[str] = mapped_column(db.String(16))
+    body: Mapped[str] = mapped_column(db.String(1000))
+    client_token: Mapped[uuid.UUID]
+    created_at: Mapped[datetime] = timestamp(server_default=func.now())
+
+
 class Notification(db.Model):
     __tablename__ = "notifications"
     __table_args__ = (

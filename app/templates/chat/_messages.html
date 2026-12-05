@@ -1,0 +1,30 @@
+{# Элементы ленты: страница, новые сообщения (с новым элементом опроса) и история (с новой кнопкой) #}
+{% set other_label = 'Получатель' if channel == 'recipient' else 'Тайный Санта' %}
+{% if older_url %}
+  <li id="chat-older" class="flex justify-center">
+    <button type="button" class="n-btn n-btn-secondary n-btn-sm" hx-get="{{ older_url }}" hx-target="#chat-older" hx-swap="outerHTML" hx-disabled-elt="this">
+      Показать предыдущие
+    </button>
+  </li>
+{% endif %}
+{% if drop_empty %}<li id="chat-empty" hx-swap-oob="delete"></li>{% endif %}
+{% for message in messages %}
+  <li class="flex {{ 'justify-end' if message.is_mine else 'justify-start' }}">
+    <div class="min-w-0 max-w-[85%] rounded-lg border px-3.5 py-2.5 text-sm {{ 'border-transparent bg-[var(--tag-lavender-bg)] text-[var(--tag-lavender-fg)]' if message.is_mine else 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink)]' }}">
+      <p class="whitespace-pre-wrap break-words">{{ message.body }}</p>
+      <p class="tabular-nums mt-1 text-end text-[11px] opacity-75">
+        {{ 'Вы' if message.is_mine else other_label }} · <time datetime="{{ message.created_iso }}">{{ message.created_at }}</time>
+      </p>
+    </div>
+  </li>
+{% endfor %}
+{% if poll_url %}
+  <li
+    id="chat-poll"
+    aria-hidden="true"
+    hx-get="{{ poll_url }}"
+    hx-trigger="every 5s [document.visibilityState === 'visible'], chat:sent from:body, visibilitychange[document.visibilityState === 'visible'] from:document{{ ', load' if poll_now }}"
+    hx-sync="this:queue last"
+    hx-swap="outerHTML"
+  ></li>
+{% endif %}

@@ -1,0 +1,29 @@
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import field_textarea %}
+{% if not can_send %}
+  {% set hint = 'Переписка доступна только для чтения.' %}
+{% elif channel == 'santa' %}
+  {% set hint = 'Тайный Санта видит, что пишете именно вы.' %}
+{% else %}
+  {% set hint = 'Получатель не видит вашего имени. Не указывайте имя и контакты, чтобы сохранить анонимность.' %}
+{% endif %}
+<form
+  id="chat-composer"
+  method="post"
+  action="{{ post_url }}"
+  {% if can_send %}hx-post="{{ post_url }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find textarea, find button"{% endif %}
+  class="flex flex-col gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+  <input type="hidden" name="client_token" value="{{ client_token }}">
+  {{ field_textarea(
+    'chat-message-body', 'body', 'Новое сообщение',
+    value=body, hint=hint, error=error, required=True, rows=2, max_chars=1000, disabled=not can_send,
+    placeholder='Напишите сообщение…', client_error_text='Введите сообщение до 1000 символов.',
+    compact=True, submit_on_enter=True, autofocus=autofocus
+  ) }}
+  <button type="submit" class="n-btn n-btn-primary self-end" {% if not can_send %}disabled{% endif %}>
+    <span class="htmx-indicator n-spinner" aria-hidden="true"></span>
+    {{ icon('send', 16) }}<span>Отправить</span>
+  </button>
+</form>

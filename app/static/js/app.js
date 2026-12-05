@@ -800,6 +800,40 @@
     }
   });
 
+  const getChatFeed = () => document.querySelector("[data-chat-feed]");
+  let chatFromEnd = null;
+
+  const scrollChatToEnd = () => {
+    const feed = getChatFeed();
+    if (feed) feed.scrollTop = feed.scrollHeight;
+  };
+
+  // Расстояние от конца сохраняется: подгрузка истории не сдвигает вид, новые сообщения ведут вниз только стоящего внизу
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    const feed = getChatFeed();
+    const target = event.detail.target;
+    chatFromEnd = null;
+    if (!feed || !feed.contains(target)) return;
+    const fromEnd = feed.scrollHeight - feed.scrollTop;
+    if (target.id === "chat-older") chatFromEnd = fromEnd;
+    else if (fromEnd - feed.clientHeight < 80) chatFromEnd = feed.clientHeight;
+  });
+
+  document.addEventListener("htmx:afterSwap", () => {
+    const feed = getChatFeed();
+    if (feed && chatFromEnd !== null) feed.scrollTop = feed.scrollHeight - chatFromEnd;
+  });
+
+  document.addEventListener("chat:sent", scrollChatToEnd);
+
+  // Только отправка: неудачный опрос повторится сам
+  document.addEventListener("htmx:sendError", (event) => {
+    if (event.detail.elt.id !== "chat-composer") return;
+    const message = "Не удалось отправить сообщение. Проверьте соединение и повторите.";
+    showToast(message, "error");
+    announce(message);
+  });
+
   const initAll = (root = document) => {
     initFormControls(root);
     initSteppers(root);
@@ -814,11 +848,9 @@
     applySidebarState(readStorage(SIDEBAR_KEY) === "1");
     initAll(document);
     initMobileDrawer();
+    scrollChatToEnd();
   });
 
-  document.addEventListener("htmx:afterSwap", (event) => {
-    if (event.detail && event.detail.target) {
-      initAll(event.detail.target);
-    }
-  });
+  // При outerHTML detail.target — уже удаленный элемент, поэтому поля нового фрагмента ищутся во всем документе
+  document.addEventListener("htmx:afterSwap", () => initAll(document));
 })();

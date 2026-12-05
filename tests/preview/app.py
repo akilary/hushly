@@ -162,7 +162,16 @@ def create_preview_app() -> Flask:
     @preview_app.get("/groups/empty/chats")
     def chat_preview() -> str:
         """Отдаёт каркас анонимного чата в пустом состоянии"""
-        return render_template("partials/chat_shell.html", group={}, messages=[])
+        return render_template(
+            "chat/index.html",
+            group={},
+            channel="recipient",
+            assigned=True,
+            recipient_name="не назначен",
+            can_send=False,
+            messages=[],
+            post_url="/groups/empty/chats",
+        )
 
     @preview_app.get("/progress")
     @preview_app.get("/groups/empty/progress")

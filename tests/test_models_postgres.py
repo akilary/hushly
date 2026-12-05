@@ -10,7 +10,7 @@ from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.extensions import db
-from app.models import Assignment, Exclusion, Group, Invitation, Membership, Notification, User, WishlistItem
+from app.models import Assignment, Exclusion, Group, Invitation, Membership, Message, Notification, User, WishlistItem
 
 pytestmark = pytest.mark.integration
 
@@ -81,6 +81,8 @@ def test_check_and_unique_constraints_exist(connection):
         "ck_notifications_kind",
         "ck_notifications_email_status",
         "ck_notifications_attempts",
+        "ck_messages_seq",
+        "ck_messages_sender_role",
     }
     assert uniques == {
         "users_email_key",
@@ -91,6 +93,8 @@ def test_check_and_unique_constraints_exist(connection):
         "uq_assignments_group_giver",
         "uq_assignments_group_receiver",
         "uq_notifications_user_dedup_key",
+        "uq_messages_assignment_seq",
+        "uq_messages_assignment_token",
     }
 
 
@@ -493,3 +497,71 @@ def test_deleting_member_deletes_only_its_wishlist(connection, group, through_or
         connection.execute(db.delete(Membership.__table__).where(Membership.__table__.c.id == first))
 
     assert list(connection.execute(db.select(WishlistItem.__table__.c.id)).scalars()) == [kept]
+
+
+@pytest.fixture
+def assignment(connection, group):
+    group_id, (first, second, _) = group
+    return add_assignment(connection, group_id, first, second)
+
+
+def add_message(connection, conversation, **changes):
+    values = {"assignment_id": conversation, "seq": 1, "sender_role": "giver", "body": "Привет"}
+    return insert(connection, Message, **values | {"client_token": uuid.uuid4()} | changes)
+
+
+def test_created_at_of_message_is_set_by_server(connection, assignment):
+    created_at = connection.execute(
+        text(
+            "INSERT INTO messages (id, assignment_id, seq, sender_role, body, client_token)"
+            " VALUES (gen_random_uuid(), :assignment, 1, 'receiver', 'Привет', gen_random_uuid()) RETURNING created_at"
+        ),
+        {"assignment": assignment},
+    ).scalar_one()
+    assert created_at == connection.scalar(text("SELECT now()"))
+
+
+@pytest.mark.parametrize(
+    "constraint, changes",
+    [("ck_messages_seq", {"seq": 0}), ("ck_messages_sender_role", {"sender_role": "organizer"})],
+)
+def test_invalid_message_is_rejected(connection, assignment, constraint, changes):
+    assert_violation(connection, constraint, lambda: add_message(connection, assignment, **changes))
+
+
+@pytest.mark.parametrize("column", ["assignment_id", "seq", "sender_role", "body", "client_token"])
+def test_message_requires_field(connection, assignment, column):
+    with pytest.raises(IntegrityError) as error, connection.begin_nested():
+        add_message(connection, assignment, **{column: None})
+    assert error.value.orig.diag.column_name == column
+
+
+def test_message_body_length_limit(connection, assignment):
+    add_message(connection, assignment, body="я" * 1000)
+    with pytest.raises(DataError), connection.begin_nested():
+        add_message(connection, assignment, seq=2, body="я" * 1001)
+
+
+def test_message_numbers_and_tokens_are_unique(connection, group, assignment):
+    group_id, (_, second, third) = group
+    other = add_assignment(connection, group_id, second, third)
+    token = uuid.uuid4()
+    add_message(connection, assignment, client_token=token)
+    # Тот же номер и token допустимы в другой переписке, token — и у другой стороны
+    add_message(connection, other, client_token=token)
+    add_message(connection, assignment, seq=2, sender_role="receiver", client_token=token)
+
+    assert_violation(connection, "uq_messages_assignment_seq", lambda: add_message(connection, assignment))
+    repeat = {"seq": 3, "client_token": token}
+    assert_violation(connection, "uq_messages_assignment_token", lambda: add_message(connection, assignment, **repeat))
+
+
+def test_message_keeps_its_assignment(connection, assignment):
+    assert_violation(connection, "messages_assignment_id_fkey", lambda: add_message(connection, uuid.uuid4()))
+    add_message(connection, assignment)
+    table = Assignment.__table__
+    assert_violation(
+        connection,
+        "messages_assignment_id_fkey",
+        lambda: connection.execute(db.delete(table).where(table.c.id == assignment)),
+    )

@@ -24,7 +24,7 @@ ALL_TEMPLATES = [
     "draw/recipient.html",
     "progress/index.html",
     "notifications/index.html",
-    "partials/chat_shell.html",
+    "chat/index.html",
 ]
 
 
