@@ -117,6 +117,7 @@ def test_wrong_password_changes_nothing(context):
 
 def test_open_group_membership_disappears_with_its_content(context):
     group = add_group(NAMES)
+    seniority(group, [0, 1, 2, 3])
     add_pair(group, 1, 2)
     wish(group, 1)
 
