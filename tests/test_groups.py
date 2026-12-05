@@ -16,7 +16,6 @@ from werkzeug.test import TestResponse
 
 from app.extensions import db
 from app.models import Group, Invitation, Membership, User, utc_now
-from app.routes.groups import register_groups
 from app.services import groups as group_service
 from app.services.groups import GroupConflictError, GroupForbiddenError, InviteInvalidError
 
@@ -26,8 +25,7 @@ JOIN_TOKEN_RE = re.compile(r"/join/([A-Za-z0-9_-]+)")
 
 @pytest.fixture
 def groups_app(app: Flask) -> Iterator[Flask]:
-    """Регистрирует маршруты групп и создаёт таблицы в тестовой БД"""
-    register_groups(app)
+    """Создаёт таблицы в тестовой БД приложения из штатной фабрики"""
     with app.app_context():
         event.listen(db.engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
         db.create_all()

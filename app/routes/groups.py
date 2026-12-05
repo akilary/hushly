@@ -63,8 +63,7 @@ def _invite_context(
 
 def register_groups(app: Flask) -> None:
     """Регистрирует Blueprint групп и приглашений"""
-    if bp.name not in app.blueprints:
-        app.register_blueprint(bp)
+    app.register_blueprint(bp)
 
 
 @bp.get("/groups")
