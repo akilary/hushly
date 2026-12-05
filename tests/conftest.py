@@ -7,6 +7,8 @@ from app import create_app
 from app.config import ENV_FILE
 from tests.db_safety import find_test_database_problem
 
+MIGRATIONS = str(ENV_FILE.parent / "migrations")
+
 
 def pytest_addoption(parser):
     parser.addoption(
@@ -22,7 +24,6 @@ def make_test_config(database_url: str) -> dict:
 
 @pytest.fixture
 def app():
-    """Приложение без внешней БД (SQLite в памяти, только для быстрых тестов)."""
     return create_app(make_test_config("sqlite://"))
 
 
@@ -32,8 +33,7 @@ def client(app):
 
 
 def read_setting(name: str) -> str:
-    # Заданная пустой переменная окружения отменяет значение из .env.
-    # .env читается без записи в окружение.
+    # Пустая переменная окружения тоже отменяет значение из .env
     if name in os.environ:
         return os.environ[name].strip()
     return (dotenv_values(ENV_FILE).get(name) or "").strip()

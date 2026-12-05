@@ -11,14 +11,12 @@ from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app import create_app
-from app.config import ENV_FILE
 from app.extensions import db
 from app.models import Group, Invitation, Membership, User
-from tests.conftest import make_test_config
+from tests.conftest import MIGRATIONS, make_test_config
 
 pytestmark = pytest.mark.integration
 
-MIGRATIONS = str(ENV_FILE.parent / "migrations")
 NOW = datetime(2026, 12, 5, 12, tzinfo=UTC)
 
 
@@ -28,7 +26,6 @@ def connection(test_database_url):
     with app.app_context():
         upgrade(directory=MIGRATIONS)
         with db.engine.connect() as connection:
-            # Данные тестов не сохраняются: внешняя транзакция всегда откатывается
             transaction = connection.begin()
             yield connection
             transaction.rollback()
@@ -94,7 +91,12 @@ def test_check_and_unique_constraints_exist(connection):
         "ck_memberships_role",
         "ck_memberships_status",
     }
-    assert uniques == {"users_email_key", "uq_memberships_group_user", "uq_memberships_group_id", "invitations_token_hash_key"}
+    assert uniques == {
+        "users_email_key",
+        "uq_memberships_group_user",
+        "uq_memberships_group_id",
+        "invitations_token_hash_key",
+    }
 
 
 def test_created_at_is_filled_for_direct_sql_inserts(connection):

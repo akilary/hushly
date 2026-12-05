@@ -1,5 +1,3 @@
-"""Локальный запуск сервера разработки."""
-
 from app import create_app
 
 app = create_app()

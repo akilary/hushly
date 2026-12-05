@@ -1,5 +1,3 @@
-"""Решает, можно ли интеграционным тестам подключаться к указанной БД."""
-
 import re
 from collections.abc import Mapping
 
@@ -11,11 +9,7 @@ OVERRIDING_VARIABLES = ("PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE")
 
 
 def find_test_database_problem(test_url: str, working_url: str, environ: Mapping) -> str | None:
-    """Возвращает причину запрета или None, если изоляция подтверждена.
-
-    Разрешена только локальная PostgreSQL с базой *_test: так рабочая Supabase
-    не пройдет проверку ни по какому адресу, pooler или роли.
-    """
+    # Проверяется только DSN: кто на самом деле обслуживает порт, подтверждают отдельно
     if not test_url:
         return "TEST_DATABASE_URL не задан"
     try:

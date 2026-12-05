@@ -61,7 +61,6 @@ def test_models_are_registered_for_migrations(app):
 
 
 def test_postgresql_ddl_uses_agreed_types(app):
-    # Только компиляция DDL, без подключения к серверу
     ddl = "".join(
         str(CreateTable(table).compile(dialect=postgresql.dialect())) for table in db.metadata.sorted_tables
     )
@@ -72,7 +71,12 @@ def test_postgresql_ddl_uses_agreed_types(app):
 
 @pytest.mark.parametrize(
     "model, column, server_default",
-    [(User, "created_at", False), (Group, "created_at", True), (Membership, "joined_at", False), (Invitation, "created_at", True)],
+    [
+        (User, "created_at", False),
+        (Group, "created_at", True),
+        (Membership, "joined_at", False),
+        (Invitation, "created_at", True),
+    ],
 )
 def test_postgresql_ddl_timestamp_defaults(model, column, server_default):
     ddl = str(CreateTable(model.__table__).compile(dialect=postgresql.dialect()))

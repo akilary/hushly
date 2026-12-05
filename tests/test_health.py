@@ -13,7 +13,6 @@ def test_health_ok(client):
 
 
 def test_health_unavailable_hides_connection_details(caplog):
-    # Порт 1 на локальной машине никто не слушает
     url = "postgresql+psycopg://probe_user:hidden-password@127.0.0.1:1/probe_db"
     response = create_app(make_test_config(url)).test_client().get("/health")
     assert response.status_code == 503

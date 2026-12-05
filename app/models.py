@@ -19,8 +19,7 @@ def timestamp(**options):
 
 class User(UserMixin, db.Model):
     __tablename__ = "users"
-    # Уникальность email не должна обходиться регистром и пробелами по краям даже при прямой записи.
-    # trim() в SQL убирает только пробелы; табуляции и переносы отсекает normalize_email.
+    # SQL trim() убирает только пробелы; табуляции и переносы отсекает normalize_email
     __table_args__ = (CheckConstraint("email = lower(trim(email))", name="ck_users_email_normalized"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -30,8 +29,7 @@ class User(UserMixin, db.Model):
     avatar_key: Mapped[str | None] = mapped_column(db.String(32))
     created_at: Mapped[datetime] = timestamp(default=utc_now)
 
-    # passive_deletes="all": ORM не обнуляет внешние ключи сам, удаление решает БД.
-    # Обезличивание членства остается явным действием сервиса удаления.
+    # ORM не обнуляет FK: обезличивание остается явным действием сервиса удаления
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user", passive_deletes="all")
 
     @validates("email")
@@ -92,7 +90,6 @@ class Invitation(db.Model):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     group_id: Mapped[uuid.UUID] = mapped_column(db.ForeignKey("groups.id"), index=True)
-    # Сам токен не хранится: утечка базы не должна давать рабочие ссылки
     token_hash: Mapped[str] = mapped_column(db.String(64), unique=True)
     expires_at: Mapped[datetime] = timestamp()
     active: Mapped[bool] = mapped_column(default=True)
@@ -103,7 +100,7 @@ class Invitation(db.Model):
 
 @login_manager.user_loader
 def load_user(user_id: object) -> User | None:
-    # Значение берется из сессии: чужой тип означает анонима, а не ошибку сервера
+    # Чужой тип в сессии означает анонима, а не ошибку сервера
     if not isinstance(user_id, str):
         return None
     try:

@@ -11,7 +11,6 @@ DATABASE_DRIVER = "postgresql+psycopg"
 ALLOWED_URL_PARAMETERS = {"sslmode", "sslrootcert", "connect_timeout", "application_name"}
 SECURE_SSL_MODES = {"require", "verify-ca", "verify-full"}
 PLACEHOLDER_KEY_PARTS = ("replace", "change-me", "changeme", "your-secret", "example")
-# Имя настройки Flask -> переменная окружения, которую увидит пользователь в ошибке
 REQUIRED = {"SECRET_KEY": "SECRET_KEY", "SQLALCHEMY_DATABASE_URI": "DATABASE_URL"}
 
 
@@ -20,11 +19,7 @@ class ConfigError(RuntimeError):
 
 
 def build_config(test_config: dict | None = None) -> dict:
-    """Собирает настройки приложения.
-
-    С test_config окружение и .env не читаются: так тесты не могут
-    случайно подключиться к DATABASE_URL.
-    """
+    # Без слияния с окружением: тесты не должны получить рабочий DATABASE_URL
     config = {"SESSION_COOKIE_HTTPONLY": True, "SESSION_COOKIE_SAMESITE": "Lax"}
     config.update(_from_environment() if test_config is None else test_config)
 
@@ -42,7 +37,7 @@ def build_config(test_config: dict | None = None) -> dict:
 
 
 def parse_database_url(value: str, variable: str) -> URL:
-    # Исходная ошибка разбора может содержать DSN с паролем, поэтому from None
+    # Исходная ошибка может содержать DSN с паролем
     try:
         url = make_url(value)
     except (ArgumentError, ValueError):
@@ -53,7 +48,6 @@ def parse_database_url(value: str, variable: str) -> URL:
 
 
 def check_postgres_url(value: str, variable: str) -> URL:
-    """Проверяет согласованный формат подключения к PostgreSQL."""
     url = parse_database_url(value, variable)
     if url.drivername != DATABASE_DRIVER:
         raise ConfigError(f"{variable} должен начинаться с {DATABASE_DRIVER}://")
