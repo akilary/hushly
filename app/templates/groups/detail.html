@@ -90,7 +90,6 @@
     {{ alert(draw_error, variant='error', title='Жеребьёвка не выполнена') }}
   {% endif %}
 
-  {# Row 1: Участники + Приглашение (или Общий прогресс для обычного участника) #}
   <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
     <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="members-heading">
       <div class="flex min-h-7 flex-wrap items-baseline justify-between gap-2">
@@ -161,7 +160,6 @@
   </div>
 
   {% if role == 'organizer' %}
-    {# Row 2: Двусторонние исключения + Общий прогресс — выровнены в один ряд #}
     <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
       <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="exclusions-heading">
         <div class="flex min-h-7 flex-wrap items-baseline justify-between gap-2">
