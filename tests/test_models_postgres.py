@@ -10,7 +10,7 @@ from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.extensions import db
-from app.models import Assignment, Exclusion, Group, Invitation, Membership, Notification, User
+from app.models import Assignment, Exclusion, Group, Invitation, Membership, Notification, User, WishlistItem
 
 pytestmark = pytest.mark.integration
 
@@ -414,3 +414,82 @@ def test_deleting_user_deletes_notifications(connection):
     connection.execute(db.delete(User.__table__).where(User.__table__.c.id == user_id))
 
     assert count(connection, Notification) == 0
+
+
+def add_item(connection, membership_id, **changes):
+    return insert(connection, WishlistItem, **{"membership_id": membership_id, "title": "Кружка"} | changes)
+
+
+def test_wishlist_item_defaults_and_optional_fields(connection, group):
+    _, (member, _, _) = group
+    full = {"title": "т" * 120, "description": "о" * 400, "product_url": "https://example.test/" + "a" * 479}
+    ids = [add_item(connection, member), add_item(connection, member, **full)]
+
+    table = WishlistItem.__table__
+    rows = {row.id: row for row in connection.execute(db.select(table))}
+    short, long = (rows[item_id] for item_id in ids)
+    assert (short.title, short.description, short.product_url) == ("Кружка", None, None)
+    assert {name: getattr(long, name) for name in full} == full
+    assert short.created_at.tzinfo is not None
+
+
+def test_created_at_of_wishlist_item_is_set_by_server(connection, group):
+    _, (member, _, _) = group
+    created_at = connection.execute(
+        text(
+            "INSERT INTO wishlist_items (id, membership_id, title)"
+            " VALUES (gen_random_uuid(), :member, 'Кружка') RETURNING created_at"
+        ),
+        {"member": member},
+    ).scalar_one()
+    assert created_at == connection.scalar(text("SELECT now()"))
+
+
+@pytest.mark.parametrize("column", ["membership_id", "title"])
+def test_wishlist_item_requires_field(connection, group, column):
+    _, (member, _, _) = group
+    with pytest.raises(IntegrityError) as error, connection.begin_nested():
+        insert(connection, WishlistItem, **{"membership_id": member, "title": "Кружка"} | {column: None})
+    assert error.value.orig.diag.column_name == column
+
+
+@pytest.mark.parametrize("column, length", [("title", 121), ("product_url", 501)])
+def test_wishlist_item_length_limit(connection, group, column, length):
+    _, (member, _, _) = group
+    with pytest.raises(DataError), connection.begin_nested():
+        add_item(connection, member, **{column: "a" * length})
+
+
+def test_wishlist_item_foreign_key_and_index(connection):
+    assert_violation(connection, "wishlist_items_membership_id_fkey", lambda: add_item(connection, uuid.uuid4()))
+
+    inspector = inspect(connection)
+    [key] = inspector.get_foreign_keys("wishlist_items")
+    assert (key["constrained_columns"], key["referred_table"], key["options"]["ondelete"]) == (
+        ["membership_id"],
+        "memberships",
+        "CASCADE",
+    )
+    [index] = inspector.get_indexes("wishlist_items")
+    assert (index["name"], index["column_names"], index["unique"]) == (
+        "ix_wishlist_items_membership_id",
+        ["membership_id"],
+        False,
+    )
+
+
+@pytest.mark.parametrize("through_orm", [True, False])
+def test_deleting_member_deletes_only_its_wishlist(connection, group, through_orm):
+    _, (first, second, _) = group
+    add_item(connection, first)
+    add_item(connection, first)
+    kept = add_item(connection, second)
+
+    if through_orm:
+        with Session(connection, join_transaction_mode="create_savepoint") as session:
+            session.delete(session.get(Membership, first))
+            session.commit()
+    else:
+        connection.execute(db.delete(Membership.__table__).where(Membership.__table__.c.id == first))
+
+    assert list(connection.execute(db.select(WishlistItem.__table__.c.id)).scalars()) == [kept]

@@ -19,6 +19,7 @@ pytestmark = pytest.mark.integration
 
 PREVIOUS = "eb909a8b5cdf"
 PROTECTION = ScriptDirectory(MIGRATIONS).get_revision("6415816e0823")
+WISHLIST = "565ecd547379"
 # Таблицы самой ревизии; таблицы следующих миграций она не закрывает
 PROTECTED_TABLES = set(PROTECTION.module.TABLES)
 TABLE_LIST = PROTECTION.module.TABLE_LIST
@@ -319,13 +320,13 @@ def require_privilege_support(connection, statements: list[str]) -> None:
         pytest.skip("MAINTAIN появилось в PostgreSQL 17")
 
 
-def assert_upgrade_rejected(engine, message: str) -> None:
+def assert_upgrade_rejected(engine, message: str, source: str = PREVIOUS, target: str = PROTECTION.revision) -> None:
     with engine.connect() as connection:
         before = snapshot(connection)
-    assert before["revision"] == [(PREVIOUS,)]
+    assert before["revision"] == [(source,)]
 
     with pytest.raises(DBAPIError, match=message):
-        upgrade(directory=MIGRATIONS, revision=PROTECTION.revision)
+        upgrade(directory=MIGRATIONS, revision=target)
 
     with engine.connect() as connection:
         assert snapshot(connection) == before
@@ -388,6 +389,69 @@ def test_upgrade_rejects_unexpected_rls_settings(previous_revision, statement):
         execute(connection, statement)
 
     assert_upgrade_rejected(previous_revision.engine, "политики RLS или FORCE")
+
+
+@pytest.mark.parametrize("role", API_ROLES)
+def test_api_role_cannot_read_wishlist(supabase, role):
+    assert_denied(supabase, role, "wishlist_items")
+
+
+@pytest.fixture
+def before_wishlist(previous_revision):
+    upgrade(directory=MIGRATIONS, revision=PROTECTION.revision)
+    return previous_revision
+
+
+def test_wishlist_revision_revokes_direct_default_grants(before_wishlist):
+    engine = before_wishlist.engine
+    with engine.begin() as connection:
+        execute(
+            connection,
+            f"ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO {API_LIST}",
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO PUBLIC",
+            "ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO anon",
+        )
+
+    upgrade(directory=MIGRATIONS, revision=WISHLIST)
+
+    with engine.connect() as connection:
+        assert "wishlist_items" in rls_flags(connection)
+        assert_protected(connection)
+
+
+WISHLIST_ACCESS = {
+    "inherited": [*path(INHERIT_ONLY), "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {reader}"],
+    "set-only": [*path(SET_ONLY), "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {reader}"],
+    "set-then-inherit": [*path(SET_ONLY, INHERIT_ONLY), "ALTER DEFAULT PRIVILEGES GRANT INSERT ON TABLES TO {reader}"],
+    "maintain-inherited": [
+        *path(INHERIT_ONLY),
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT MAINTAIN ON TABLES TO {reader}",
+    ],
+}
+
+
+@pytest.mark.parametrize("name", WISHLIST_ACCESS)
+def test_wishlist_revision_rejects_remaining_access(before_wishlist, name):
+    engine = before_wishlist.engine
+    with engine.begin() as connection:
+        if name.startswith("maintain") and connection.dialect.server_version_info < (17,):
+            pytest.skip("MAINTAIN появилось в PostgreSQL 17")
+        execute(connection, *fill(WISHLIST_ACCESS[name], before_wishlist.roles))
+
+    assert_upgrade_rejected(engine, "S3-M", source=PROTECTION.revision, target=WISHLIST)
+
+
+def test_wishlist_revision_ignores_unreachable_role(before_wishlist):
+    engine = before_wishlist.engine
+    statements = [*path(NO_ACCESS), "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {reader}"]
+    with engine.begin() as connection:
+        execute(connection, *fill(statements, before_wishlist.roles))
+
+    upgrade(directory=MIGRATIONS, revision=WISHLIST)
+
+    with engine.connect() as connection:
+        assert snapshot(connection)["revision"] == [(WISHLIST,)]
+        assert_protected(connection)
 
 
 def grants_to(role: str) -> list[str]:

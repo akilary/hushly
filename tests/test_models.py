@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateTable
 
 from app.extensions import db
-from app.models import Group, Invitation, Membership, Notification, User, load_user
+from app.models import Group, Invitation, Membership, Notification, User, WishlistItem, load_user
 
 NOW = datetime(2026, 12, 5, 12, tzinfo=UTC)
 
@@ -65,6 +65,7 @@ def test_models_are_registered_for_migrations(app):
         "exclusions",
         "assignments",
         "notifications",
+        "wishlist_items",
     }
 
 
@@ -85,6 +86,7 @@ def test_postgresql_ddl_uses_agreed_types(app):
         (Membership, "joined_at", False),
         (Invitation, "created_at", True),
         (Notification, "created_at", True),
+        (WishlistItem, "created_at", True),
     ],
 )
 def test_postgresql_ddl_timestamp_defaults(model, column, server_default):
@@ -128,6 +130,13 @@ def test_models_are_saved_with_defaults_and_relations(member):
     assert member.group.failed_inputs_hash is None
     assert invitation.active is True
     assert member.user.created_at and member.group.created_at and member.joined_at and invitation.created_at
+
+
+def test_wishlist_item_is_saved_with_required_fields_only(member):
+    item = WishlistItem(membership_id=member.id, title="Кружка")
+    save(item)
+    assert isinstance(item.id, uuid.UUID) and item.created_at
+    assert item.description is None and item.product_url is None
 
 
 def test_notification_defaults(member):

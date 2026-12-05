@@ -100,6 +100,17 @@ class Invitation(db.Model):
     group: Mapped[Group] = relationship(back_populates="invitations")
 
 
+class WishlistItem(db.Model):
+    __tablename__ = "wishlist_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    membership_id: Mapped[uuid.UUID] = mapped_column(db.ForeignKey("memberships.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(db.String(120))
+    description: Mapped[str | None] = mapped_column(db.Text)
+    product_url: Mapped[str | None] = mapped_column(db.String(500))
+    created_at: Mapped[datetime] = timestamp(server_default=func.now())
+
+
 def same_group_member(column: str, name: str, **options) -> ForeignKeyConstraint:
     return ForeignKeyConstraint(
         ["group_id", column], ["memberships.group_id", "memberships.id"], name=name, **options
