@@ -26,11 +26,14 @@ LOGIN_ERROR_TEXT = "Неверная почта или пароль."
 
 @dataclass
 class _Field:
+    """Поле формы с введённым значением и списком ошибок"""
+
     data: str = ""
     errors: list[str] = field(default_factory=list)
 
 
 def _safe_next_url(raw: str | None) -> str | None:
+    """Возвращает локальный относительный URL редиректа или None для внешних адресов"""
     if not raw:
         return None
     candidate = raw.strip()
@@ -46,6 +49,7 @@ def _safe_next_url(raw: str | None) -> str | None:
 
 
 def _profile_view(user: User) -> dict[str, str | None]:
+    """Собирает безопасный словарь полей профиля для передачи в шаблон"""
     return {
         "display_name": user.display_name,
         "email": user.email,
@@ -54,6 +58,7 @@ def _profile_view(user: User) -> dict[str, str | None]:
 
 
 def _unauthorized() -> Response:
+    """Обрабатывает запрос без сессии: 302 для браузера или 401 с HX-Redirect для HTMX"""
     next_path = _safe_next_url(request.full_path.rstrip("?")) if request.method == "GET" else None
     login_url = url_for("auth.login", next=next_path) if next_path else url_for("auth.login")
     if request.headers.get("HX-Request") == "true":
@@ -62,6 +67,7 @@ def _unauthorized() -> Response:
 
 
 def register_auth(app: Flask) -> None:
+    """Регистрирует Blueprint авторизации и настраивает Flask-Login"""
     app.register_blueprint(bp)
     login_manager.login_view = "auth.login"
     login_manager.unauthorized_handler(_unauthorized)
@@ -69,6 +75,7 @@ def register_auth(app: Flask) -> None:
 
 @bp.route("/register", methods=["GET", "POST"])
 def register() -> Response | tuple[str, int] | str:
+    """Регистрирует нового пользователя и открывает сессию"""
     if current_user.is_authenticated:
         return redirect(url_for("auth.profile"))
 
@@ -79,9 +86,9 @@ def register() -> Response | tuple[str, int] | str:
     email = (request.form.get("email") or "").strip().lower()
     password = request.form.get("password") or ""
 
-    name_errors: list[str] = []
-    email_errors: list[str] = []
-    password_errors: list[str] = []
+    name_errors = []
+    email_errors = []
+    password_errors = []
 
     if not name:
         name_errors.append("Укажите отображаемое имя.")
@@ -128,6 +135,7 @@ def register() -> Response | tuple[str, int] | str:
 
 @bp.route("/login", methods=["GET", "POST"])
 def login() -> Response | tuple[str, int] | str:
+    """Аутентифицирует пользователя по почте и паролю"""
     raw_next = request.form.get("next") if request.method == "POST" else request.args.get("next")
     safe_next = _safe_next_url(raw_next)
 
@@ -162,6 +170,7 @@ def login() -> Response | tuple[str, int] | str:
 @bp.post("/logout")
 @login_required
 def logout() -> Response:
+    """Завершает текущую пользовательскую сессию"""
     logout_user()
     flash("Вы вышли из аккаунта.", "info")
     return redirect(url_for("auth.login"))
@@ -170,14 +179,15 @@ def logout() -> Response:
 @bp.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile() -> Response | tuple[str, int] | str:
+    """Отображает и обновляет имя и аватар текущего пользователя"""
     if request.method == "GET":
         return render_template("auth/profile.html", form=None, profile=_profile_view(current_user))
 
     name = (request.form.get("name") or "").strip()
     avatar_key = (request.form.get("avatar_key") or "").strip()
 
-    name_errors: list[str] = []
-    avatar_errors: list[str] = []
+    name_errors = []
+    avatar_errors = []
 
     if not name:
         name_errors.append("Укажите отображаемое имя.")

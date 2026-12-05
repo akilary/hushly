@@ -14,12 +14,15 @@ PREVIEW_CSRF_TOKEN = "hushly-preview-csrf-token"
 
 @dataclass(frozen=True)
 class PreviewUser:
+    """Анонимная заглушка пользователя для предпросмотра шаблонов"""
+
     is_authenticated: bool = False
     display_name: str = ""
     avatar_key: str = ""
 
 
 def _preview_group_urls() -> dict[str, str]:
+    """Возвращает карту маршрутов пустой группы для навигации предпросмотра"""
     return {
         "detail": "/groups/empty",
         "wishlist": "/groups/empty/wishlist",
@@ -30,16 +33,18 @@ def _preview_group_urls() -> dict[str, str]:
 
 
 def create_preview_app() -> Flask:
-    app = Flask(
+    """Собирает изолированное Flask-приложение для просмотра всех экранов UI"""
+    preview_app = Flask(
         __name__,
         template_folder=str(APP_TEMPLATES_DIR),
         static_folder=str(APP_STATIC_DIR),
         static_url_path="/static",
     )
-    app.secret_key = "hushly-local-preview-only"
+    preview_app.secret_key = "hushly-local-preview-only"
 
-    @app.context_processor
+    @preview_app.context_processor
     def inject_preview_context() -> dict[str, object]:
+        """Подставляет базовый контекст шаблонов для режима предпросмотра"""
         return {
             "current_user": PreviewUser(),
             "csrf_token": lambda: PREVIEW_CSRF_TOKEN,
@@ -47,40 +52,49 @@ def create_preview_app() -> Flask:
             "group_urls": _preview_group_urls(),
         }
 
-    @app.get("/")
+    @preview_app.get("/")
     def landing() -> str:
+        """Отдаёт главную посадочную страницу"""
         return render_template("landing.html")
 
-    @app.route("/login", methods=["GET", "POST"])
+    @preview_app.route("/login", methods=["GET", "POST"])
     def login() -> str:
+        """Отдаёт экран входа"""
         return render_template("auth/login.html", form=None)
 
-    @app.route("/register", methods=["GET", "POST"])
+    @preview_app.route("/register", methods=["GET", "POST"])
     def register() -> str:
+        """Отдаёт экран регистрации"""
         return render_template("auth/register.html", form=None)
 
-    @app.post("/logout")
+    @preview_app.post("/logout")
     def logout() -> Response:
+        """Имитирует выход с перенаправлением на страницу входа"""
         return redirect("/login")
 
-    @app.route("/profile", methods=["GET", "POST"])
+    @preview_app.route("/profile", methods=["GET", "POST"])
     def profile() -> str:
+        """Отдаёт экран профиля с пустыми значениями"""
         return render_template("auth/profile.html", form=None, profile={})
 
-    @app.post("/profile/delete")
+    @preview_app.post("/profile/delete")
     def profile_delete() -> Response:
+        """Имитирует удаление аккаунта с перенаправлением на вход"""
         return redirect("/login")
 
-    @app.get("/groups")
+    @preview_app.get("/groups")
     def groups_index() -> str:
+        """Отдаёт список групп в пустом состоянии"""
         return render_template("groups/index.html", groups=[])
 
-    @app.route("/groups/new", methods=["GET", "POST"])
+    @preview_app.route("/groups/new", methods=["GET", "POST"])
     def groups_new() -> str:
+        """Отдаёт форму создания новой группы"""
         return render_template("groups/new.html", form=None)
 
-    @app.get("/groups/empty")
+    @preview_app.get("/groups/empty")
     def groups_detail() -> str:
+        """Отдаёт обзор группы в пустом состоянии"""
         return render_template(
             "groups/detail.html",
             group={},
@@ -93,8 +107,9 @@ def create_preview_app() -> Flask:
             invite_expires_at="",
         )
 
-    @app.post("/groups/empty/invite")
+    @preview_app.post("/groups/empty/invite")
     def groups_invite_preview() -> tuple[str, int]:
+        """Возвращает HTMX-фрагмент приглашения с проверкой тестового CSRF"""
         token = request.headers.get("X-CSRFToken") or request.form.get("csrf_token")
         if token != PREVIEW_CSRF_TOKEN:
             return (
@@ -112,13 +127,15 @@ def create_preview_app() -> Flask:
             409,
         )
 
-    @app.route("/join/empty", methods=["GET", "POST"])
+    @preview_app.route("/join/empty", methods=["GET", "POST"])
     def groups_join() -> str:
+        """Отдаёт страницу вступления в группу"""
         return render_template("groups/join.html", group={})
 
-    @app.route("/wishlist", methods=["GET", "POST"])
-    @app.route("/groups/empty/wishlist", methods=["GET", "POST"])
+    @preview_app.route("/wishlist", methods=["GET", "POST"])
+    @preview_app.route("/groups/empty/wishlist", methods=["GET", "POST"])
     def wishlist_index() -> str:
+        """Отдаёт пустой вишлист участника"""
         return render_template(
             "wishlist/index.html",
             group={},
@@ -127,9 +144,10 @@ def create_preview_app() -> Flask:
             unwanted_gifts="",
         )
 
-    @app.get("/recipient")
-    @app.get("/groups/empty/recipient")
+    @preview_app.get("/recipient")
+    @preview_app.get("/groups/empty/recipient")
     def recipient_index() -> str:
+        """Отдаёт экран получателя до проведения жеребьёвки"""
         return render_template(
             "draw/recipient.html",
             group={},
@@ -140,14 +158,16 @@ def create_preview_app() -> Flask:
             can_reveal=False,
         )
 
-    @app.get("/chat")
-    @app.get("/groups/empty/chats")
+    @preview_app.get("/chat")
+    @preview_app.get("/groups/empty/chats")
     def chat_preview() -> str:
+        """Отдаёт каркас анонимного чата в пустом состоянии"""
         return render_template("partials/chat_shell.html", group={}, messages=[])
 
-    @app.get("/progress")
-    @app.get("/groups/empty/progress")
+    @preview_app.get("/progress")
+    @preview_app.get("/groups/empty/progress")
     def progress_index() -> str:
+        """Отдаёт экран общего прогресса с нулевыми счётчиками"""
         return render_template(
             "progress/index.html",
             group={},
@@ -157,8 +177,9 @@ def create_preview_app() -> Flask:
             my_received=False,
         )
 
-    @app.get("/notifications")
+    @preview_app.get("/notifications")
     def notifications_index() -> str:
+        """Отдаёт пустую ленту уведомлений с фильтром"""
         active_filter = request.args.get("filter", "all")
         if active_filter not in ("all", "unread"):
             active_filter = "all"
@@ -168,8 +189,9 @@ def create_preview_app() -> Flask:
             current_filter=active_filter,
         )
 
-    @app.post("/preview/htmx-check")
+    @preview_app.post("/preview/htmx-check")
     def htmx_check() -> Response:
+        """Эмулирует HTMX-ответы 401, 409 и 422 для проверки контракта K5"""
         mode = request.form.get("mode", "422")
         header_token = request.headers.get("X-CSRFToken", "")
 
@@ -184,10 +206,17 @@ def create_preview_app() -> Flask:
             return _alert_response("409 Conflict:", "заголовок X-CSRFToken принят.", 409, "warning", "status")
         return _alert_response("422 Unprocessable Entity:", "заголовок X-CSRFToken принят.", 422)
 
-    return app
+    return preview_app
 
 
-def _alert_response(title: str, text: str, status: int, variant: str = "error", role: str = "alert") -> Response:
+def _alert_response(
+        title: str,
+        text: str,
+        status: int,
+        variant: str = "error",
+        role: str = "alert",
+) -> Response:
+    """Формирует HTML-фрагмент уведомления с заданным HTTP-статусом"""
     html = f'<div class="n-alert n-alert-{variant}" role="{role}"><div><strong>{title}</strong> {text}</div></div>'
     return make_response(html, status)
 
