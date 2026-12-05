@@ -8,14 +8,17 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from flask import Flask
+from flask import Blueprint, Flask, flash
 from flask.testing import FlaskClient
-from sqlalchemy import event
+from sqlalchemy import event, text
+from sqlalchemy.exc import OperationalError
 from werkzeug.test import TestResponse
 
 from app.extensions import db
-from app.models import Group, Invitation, Membership, utc_now
+from app.models import Group, Invitation, Membership, User, utc_now
 from app.routes.groups import register_groups
+from app.services import groups as group_service
+from app.services.groups import GroupConflictError
 
 CSRF_META_RE = re.compile(r'<meta name="csrf-token" content="([^"]+)">')
 JOIN_TOKEN_RE = re.compile(r"/join/([A-Za-z0-9_-]+)")
@@ -456,3 +459,161 @@ def test_groups_list_order_and_anonymized_member_rendering(groups_app: Flask) ->
 
     detail_html = client.get(f"/groups/{new_id}").get_data(as_text=True)
     assert "Удалённый участник" in detail_html
+
+
+def test_leave_group_open_member_and_access_conflicts(groups_app: Flask) -> None:
+    """Проверяет выход участника из открытой группы, запрет для организатора и статус 409/404"""
+    organizer = groups_app.test_client()
+    member = groups_app.test_client()
+    outsider = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+    _register_user(member, name="Борис", email="boris@example.test")
+    _register_user(outsider, name="Виктор", email="viktor@example.test")
+
+    group_id = _extract_group_id(_create_group(organizer, name="Команда"))
+    _, invite_token = _issue_invite(organizer, group_id)
+
+    member_csrf = _csrf_token(member, f"/join/{invite_token}")
+    assert member.post(f"/join/{invite_token}", data={"csrf_token": member_csrf}).status_code == 302
+
+    assert "Выйти из группы" in member.get(f"/groups/{group_id}").get_data(as_text=True)
+    assert "Выйти из группы" not in organizer.get(f"/groups/{group_id}").get_data(as_text=True)
+
+    # Без CSRF выход отклоняется
+    assert member.post(f"/groups/{group_id}/leave").status_code == 400
+
+    outsider_csrf = _csrf_token(outsider, "/groups")
+    assert outsider.post(f"/groups/{group_id}/leave", data={"csrf_token": outsider_csrf}).status_code == 404
+
+    org_csrf = _csrf_token(organizer, f"/groups/{group_id}")
+    assert organizer.post(f"/groups/{group_id}/leave", data={"csrf_token": org_csrf}).status_code == 409
+
+    leave_resp = member.post(f"/groups/{group_id}/leave", data={"csrf_token": member_csrf})
+    assert leave_resp.status_code == 302
+    assert leave_resp.headers["Location"].endswith("/groups")
+    assert member.get(f"/groups/{group_id}").status_code == 404
+
+    # Повторно вступаем и проверяем запрет выхода после смены статуса на DRAWN
+    assert member.post(f"/join/{invite_token}", data={"csrf_token": member_csrf}).status_code == 302
+    with groups_app.app_context():
+        group = db.session.get(Group, group_id)
+        assert group is not None
+        group.status = "DRAWN"
+        db.session.commit()
+
+    assert "Выйти из группы" not in member.get(f"/groups/{group_id}").get_data(as_text=True)
+    assert member.post(f"/groups/{group_id}/leave", data={"csrf_token": member_csrf}).status_code == 409
+
+
+def test_populate_existing_refreshes_cached_group_under_lock(groups_app: Flask) -> None:
+    """Проверяет обновление кешированной в сессии группы через populate_existing=True"""
+    organizer = groups_app.test_client()
+    member = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+    _register_user(member, name="Борис", email="boris@example.test")
+
+    group_id = _extract_group_id(_create_group(organizer))
+    _, invite_token = _issue_invite(organizer, group_id)
+    member_csrf = _csrf_token(member, f"/join/{invite_token}")
+    assert member.post(f"/join/{invite_token}", data={"csrf_token": member_csrf}).status_code == 302
+
+    with groups_app.app_context():
+        alice = db.session.execute(db.select(User).where(User.email == "alice@example.test")).scalar_one()
+        boris = db.session.execute(db.select(User).where(User.email == "boris@example.test")).scalar_one()
+
+        cached = db.session.get(Group, group_id)
+        assert cached is not None and cached.status == "OPEN"
+
+        # Меняем статус напрямую в БД без инвалидации identity map, имитируя конкурентную транзакцию
+        with db.engine.begin() as conn:
+            conn.execute(
+                text("UPDATE groups SET status = 'DRAWN' WHERE id = :gid"),
+                {"gid": group_id.hex},
+            )
+
+        with pytest.raises(GroupConflictError):
+            group_service.create_invite(group_id, alice.id)
+
+        db.session.expire_all()
+        cached_again = db.session.get(Group, group_id)
+        assert cached_again is not None
+        with db.engine.begin() as conn:
+            conn.execute(text("UPDATE groups SET status = 'OPEN' WHERE id = :gid"), {"gid": group_id.hex})
+        db.session.expire_all()
+        assert db.session.get(Group, group_id).status == "OPEN"
+        with db.engine.begin() as conn:
+            conn.execute(text("UPDATE groups SET status = 'DRAWN' WHERE id = :gid"), {"gid": group_id.hex})
+
+        with pytest.raises(GroupConflictError):
+            group_service.join_group_by_token(invite_token, boris.id)
+        with pytest.raises(GroupConflictError):
+            group_service.leave_group(group_id, boris.id)
+
+
+def test_write_services_rollback_on_db_error(groups_app: Flask, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Проверяет явный rollback транзакции при ошибке БД в сервисах записи"""
+    organizer = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+    group_id = _extract_group_id(_create_group(organizer))
+
+    with groups_app.app_context():
+        alice = db.session.execute(db.select(User).where(User.email == "alice@example.test")).scalar_one()
+        rollback_calls = []
+        original_rollback = db.session.rollback
+
+        def tracked_rollback() -> None:
+            rollback_calls.append(True)
+            original_rollback()
+
+        def failing_commit() -> None:
+            raise OperationalError("COMMIT", {}, Exception("db failed"))
+
+        monkeypatch.setattr(db.session, "rollback", tracked_rollback)
+        monkeypatch.setattr(db.session, "commit", failing_commit)
+
+        with pytest.raises(OperationalError):
+            group_service.create_invite(group_id, alice.id)
+        assert len(rollback_calls) >= 1
+
+
+def test_detail_exclusions_htmx_loader_flash_and_draw_run_url(groups_app: Flask) -> None:
+    """Проверяет HTMX-загрузку исключений, flash-сообщения и резолв draw.run в detail.html"""
+    if "draw" not in groups_app.blueprints:
+        draw_bp = Blueprint("draw", __name__)
+
+        @draw_bp.post("/groups/<uuid:group_id>/draw")
+        def run(group_id: uuid.UUID) -> str:
+            """Заглушка маршрута запуска жеребьёвки для проверки url_for"""
+            return str(group_id)
+
+        groups_app.register_blueprint(draw_bp)
+
+    @groups_app.get("/_test/flash-draw")
+    def flash_draw() -> str:
+        """Создаёт тестовые flash-уведомления результата жеребьёвки"""
+        flash("Жеребьёвка выполнена.", "success")
+        flash("Невозможно распределить пары.", "error")
+        return "ok"
+
+    organizer = groups_app.test_client()
+    member = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+    _register_user(member, name="Борис", email="boris@example.test")
+
+    group_id = _extract_group_id(_create_group(organizer))
+    _, invite_token = _issue_invite(organizer, group_id)
+    member_csrf = _csrf_token(member, f"/join/{invite_token}")
+    assert member.post(f"/join/{invite_token}", data={"csrf_token": member_csrf}).status_code == 302
+
+    org_html = organizer.get(f"/groups/{group_id}").get_data(as_text=True)
+    assert f'hx-get="/groups/{group_id}/exclusions"' in org_html
+    assert 'hx-trigger="load"' in org_html
+
+    member_html = member.get(f"/groups/{group_id}").get_data(as_text=True)
+    assert f'hx-get="/groups/{group_id}/exclusions"' not in member_html
+
+    assert organizer.get("/_test/flash-draw").status_code == 200
+    after_flash = organizer.get(f"/groups/{group_id}").get_data(as_text=True)
+    assert "Жеребьёвка выполнена." in after_flash
+    assert "Невозможно распределить пары." in after_flash
+    assert f'action="/groups/{group_id}/draw"' in after_flash

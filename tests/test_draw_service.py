@@ -41,9 +41,6 @@ from tests.conftest import add_group
 pytestmark = pytest.mark.integration
 
 NAMES = ["Алия", "Бекзат", "Вика", "Гульнара", "Данияр", "Ерлан"]
-needs_leave = pytest.mark.skipif(
-    not hasattr(group_service, "leave_group"), reason="ожидает интеграции leave_group B (origin/main eab4e62)"
-)
 
 
 @pytest.fixture
@@ -587,7 +584,6 @@ def test_recipient_view_is_one_snapshot_during_draw(pg_app, context):
     assert number > 1
 
 
-@needs_leave
 def test_leave_before_draw_is_not_drawn(pg_app, context):
     group = add_group(NAMES[:3])
     add_pair(group, 1, 2)
@@ -602,7 +598,6 @@ def test_leave_before_draw_is_not_drawn(pg_app, context):
     assert sorted(notifications("draw_done")) == sorted(group.users[:2])
 
 
-@needs_leave
 def test_leave_after_draw_is_rejected(pg_app, context):
     group = add_group(NAMES[:3])
 

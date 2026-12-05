@@ -8,7 +8,7 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import case
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.extensions import db
 from app.models import Group, Invitation, Membership, User, utc_now
@@ -119,20 +119,31 @@ def _active_invite_for_group(group_id: uuid.UUID, current_time: datetime) -> Inv
     return None
 
 
+def _lock_group(group_id: uuid.UUID) -> Group | None:
+    """Блокирует строку группы и принудительно обновляет её состояние в сессии"""
+    return db.session.execute(
+        db.select(Group)
+        .where(Group.id == group_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+
+
 def _lock_group_for_organizer(group_id: uuid.UUID, user_id: uuid.UUID) -> Group:
     """Блокирует строку группы и проверяет права организатора и статус OPEN"""
-    group = db.session.execute(
-        db.select(Group).where(Group.id == group_id).with_for_update()
-    ).scalar_one_or_none()
+    group = _lock_group(group_id)
     if group is None:
+        db.session.rollback()
         raise GroupNotFoundError("Группа не найдена.")
 
     membership = db.session.execute(
-        db.select(Membership).where(
+        db.select(Membership)
+        .where(
             Membership.group_id == group.id,
             Membership.user_id == user_id,
             Membership.status == "active",
         )
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
     if membership is None:
         db.session.rollback()
@@ -213,10 +224,14 @@ def create_group(
         auto_draw=auto_draw,
         status="OPEN",
     )
-    db.session.add(group)
-    db.session.flush()
-    db.session.add(Membership(group_id=group.id, user_id=user_id, role="organizer", status="active"))
-    db.session.commit()
+    try:
+        db.session.add(group)
+        db.session.flush()
+        db.session.add(Membership(group_id=group.id, user_id=user_id, role="organizer", status="active"))
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
     return group
 
 
@@ -292,38 +307,46 @@ def create_invite(
     ttl: timedelta = DEFAULT_INVITE_TTL,
 ) -> tuple[str, str]:
     """Создаёт новую многоразовую ссылку-приглашение и отзывает старые активные"""
-    group = _lock_group_for_organizer(group_id, user_id)
     current_time = _as_utc(now) if now is not None else utc_now()
     expires_at = current_time + ttl
     raw_token = secrets.token_urlsafe(32)
 
-    # БД не ограничивает число активных приглашений, поэтому деактивируем предыдущие под блокировкой группы
-    db.session.execute(
-        db.update(Invitation)
-        .where(Invitation.group_id == group.id, Invitation.active.is_(True))
-        .values(active=False)
-    )
-    db.session.add(
-        Invitation(
-            group_id=group.id,
-            token_hash=hash_invite_token(raw_token),
-            expires_at=expires_at,
-            active=True,
+    try:
+        group = _lock_group_for_organizer(group_id, user_id)
+        # БД не ограничивает число активных приглашений, поэтому деактивируем предыдущие под блокировкой группы
+        db.session.execute(
+            db.update(Invitation)
+            .where(Invitation.group_id == group.id, Invitation.active.is_(True))
+            .values(active=False)
         )
-    )
-    db.session.commit()
+        db.session.add(
+            Invitation(
+                group_id=group.id,
+                token_hash=hash_invite_token(raw_token),
+                expires_at=expires_at,
+                active=True,
+            )
+        )
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
     return raw_token, format_local_dt(expires_at)
 
 
 def revoke_invite(group_id: uuid.UUID, user_id: uuid.UUID) -> None:
     """Отзывает все активные приглашения группы"""
-    group = _lock_group_for_organizer(group_id, user_id)
-    db.session.execute(
-        db.update(Invitation)
-        .where(Invitation.group_id == group.id, Invitation.active.is_(True))
-        .values(active=False)
-    )
-    db.session.commit()
+    try:
+        group = _lock_group_for_organizer(group_id, user_id)
+        db.session.execute(
+            db.update(Invitation)
+            .where(Invitation.group_id == group.id, Invitation.active.is_(True))
+            .values(active=False)
+        )
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
 
 
 def get_invite_preview(token: str, *, now: datetime | None = None) -> dict[str, str]:
@@ -367,61 +390,106 @@ def join_group_by_token(
         raise InviteInvalidError("Ссылка-приглашение недействительна.")
 
     token_hash = hash_invite_token(token)
-    inv_group_id = db.session.execute(
-        db.select(Invitation.group_id).where(Invitation.token_hash == token_hash)
-    ).scalar_one_or_none()
-    if inv_group_id is None:
-        raise InviteInvalidError("Ссылка-приглашение недействительна, отозвана или истекла.")
-
-    group = db.session.execute(
-        db.select(Group).where(Group.id == inv_group_id).with_for_update()
-    ).scalar_one_or_none()
-    if group is None:
-        db.session.rollback()
-        raise InviteInvalidError("Ссылка-приглашение недействительна, отозвана или истекла.")
-
-    # Перечитываем приглашение после блокировки группы, чтобы увидеть конкурентный отзыв или старт жеребьёвки
-    invitation = db.session.execute(
-        db.select(Invitation).where(
-            Invitation.group_id == group.id,
-            Invitation.token_hash == token_hash,
-        )
-    ).scalar_one_or_none()
-    current_time = _as_utc(now) if now is not None else utc_now()
-    if invitation is None or not invitation.active or _as_utc(invitation.expires_at) <= current_time:
-        db.session.rollback()
-        raise InviteInvalidError("Ссылка-приглашение недействительна, отозвана или истекла.")
-    if group.status != "OPEN":
-        group_status = group.status
-        db.session.rollback()
-        raise GroupConflictError(
-            "Вступление в группу закрыто: жеребьёвка уже проведена.",
-            group_status=group_status,
-        )
-
-    group_id = group.id
-    existing = db.session.execute(
-        db.select(Membership.id).where(
-            Membership.group_id == group_id,
-            Membership.user_id == user_id,
-        )
-    ).scalar_one_or_none()
-    if existing is not None:
-        db.session.commit()
-        return group_id, False
-
-    db.session.add(Membership(group_id=group_id, user_id=user_id, role="member", status="active"))
     try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        duplicate = db.session.execute(
+        inv_group_id = db.session.execute(
+            db.select(Invitation.group_id).where(Invitation.token_hash == token_hash)
+        ).scalar_one_or_none()
+        if inv_group_id is None:
+            raise InviteInvalidError("Ссылка-приглашение недействительна, отозвана или истекла.")
+
+        group = _lock_group(inv_group_id)
+        if group is None:
+            db.session.rollback()
+            raise InviteInvalidError("Ссылка-приглашение недействительна, отозвана или истекла.")
+
+        # Перечитываем приглашение после блокировки группы, чтобы увидеть конкурентный отзыв или старт жеребьёвки
+        invitation = db.session.execute(
+            db.select(Invitation)
+            .where(
+                Invitation.group_id == group.id,
+                Invitation.token_hash == token_hash,
+            )
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        current_time = _as_utc(now) if now is not None else utc_now()
+        if invitation is None or not invitation.active or _as_utc(invitation.expires_at) <= current_time:
+            db.session.rollback()
+            raise InviteInvalidError("Ссылка-приглашение недействительна, отозвана или истекла.")
+        if group.status != "OPEN":
+            group_status = group.status
+            db.session.rollback()
+            raise GroupConflictError(
+                "Вступление в группу закрыто: жеребьёвка уже проведена.",
+                group_status=group_status,
+            )
+
+        group_id = group.id
+        existing = db.session.execute(
             db.select(Membership.id).where(
                 Membership.group_id == group_id,
                 Membership.user_id == user_id,
             )
         ).scalar_one_or_none()
-        if duplicate is not None:
+        if existing is not None:
+            db.session.commit()
             return group_id, False
+
+        db.session.add(Membership(group_id=group_id, user_id=user_id, role="member", status="active"))
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            duplicate = db.session.execute(
+                db.select(Membership.id).where(
+                    Membership.group_id == group_id,
+                    Membership.user_id == user_id,
+                )
+            ).scalar_one_or_none()
+            if duplicate is not None:
+                return group_id, False
+            raise
+    except SQLAlchemyError:
+        db.session.rollback()
         raise
     return group_id, True
+
+
+def leave_group(group_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    """Удаляет членство участника из открытой группы под блокировкой строки группы"""
+    try:
+        group = _lock_group(group_id)
+        if group is None:
+            db.session.rollback()
+            raise GroupNotFoundError("Группа не найдена.")
+
+        membership = db.session.execute(
+            db.select(Membership)
+            .where(
+                Membership.group_id == group.id,
+                Membership.user_id == user_id,
+                Membership.status == "active",
+            )
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if membership is None:
+            db.session.rollback()
+            raise GroupNotFoundError("Группа не найдена.")
+        if group.status != "OPEN":
+            group_status = group.status
+            db.session.rollback()
+            raise GroupConflictError(
+                "Нельзя выйти из группы после проведения жеребьёвки.",
+                group_status=group_status,
+            )
+        if membership.role == "organizer":
+            db.session.rollback()
+            raise GroupConflictError(
+                "Организатор не может выйти из группы.",
+                group_status=group.status,
+            )
+
+        db.session.delete(membership)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise

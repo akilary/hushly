@@ -6,7 +6,6 @@ import pytest
 from flask import render_template_string, template_rendered
 from sqlalchemy import func, select
 
-from app.config import ENV_FILE
 from app.extensions import db
 from app.models import Assignment, Exclusion, Membership, User
 from app.services.draw_service import run_draw
@@ -17,10 +16,6 @@ pytestmark = pytest.mark.integration
 NAMES = ["Алия", "Бекзат", "Вика", "Гульнара"]
 CSRF_META = re.compile(r'<meta name="csrf-token" content="([^"]+)">')
 FORM_TOKEN = re.compile(r'name="csrf_token" value="([^"]+)"')
-needs_exclusions_template = pytest.mark.skipif(
-    not (ENV_FILE.parent / "app/templates/groups/_exclusions.html").exists(),
-    reason="ожидает интеграции шаблона B groups/_exclusions.html (origin/main eab4e62)",
-)
 
 
 @pytest.fixture
@@ -104,7 +99,6 @@ def test_post_without_csrf_is_rejected(app, group):
         assert db.session.scalar(select(Assignment.id)) is None
 
 
-@needs_exclusions_template
 def test_exclusion_fragment(app, group):
     organizer = login(app, group.users[0])
     url = f"/groups/{group.id}/exclusions"
@@ -142,7 +136,6 @@ def test_exclusion_fragment(app, group):
     assert (status, page.count("↔"), stored) == (200, 0, 0)
 
 
-@needs_exclusions_template
 def test_exclusion_fragment_after_draw_is_read_only(app, group):
     organizer = login(app, group.users[0])
     url = f"/groups/{group.id}/exclusions"
