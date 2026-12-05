@@ -199,6 +199,7 @@
   {% endif %}
 </div>
 
+{% if role == 'organizer' %}
 {{ confirm_dialog(
   id='run-draw-dialog',
   title='Запустить жеребьёвку?',
@@ -209,4 +210,5 @@
   confirm_variant='primary',
   csrf_value=csrf_token() if csrf_token is defined else ''
 ) }}
+{% endif %}
 {% endblock %}
