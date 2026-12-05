@@ -119,7 +119,7 @@ def _active_invite_for_group(group_id: uuid.UUID, current_time: datetime) -> Inv
     return None
 
 
-def _lock_group(group_id: uuid.UUID) -> Group | None:
+def lock_group(group_id: uuid.UUID) -> Group | None:
     """Блокирует строку группы и принудительно обновляет её состояние в сессии"""
     return db.session.execute(
         db.select(Group)
@@ -131,7 +131,7 @@ def _lock_group(group_id: uuid.UUID) -> Group | None:
 
 def _lock_group_for_organizer(group_id: uuid.UUID, user_id: uuid.UUID) -> Group:
     """Блокирует строку группы и проверяет права организатора и статус OPEN"""
-    group = _lock_group(group_id)
+    group = lock_group(group_id)
     if group is None:
         raise GroupNotFoundError("Группа не найдена.")
 
@@ -392,7 +392,7 @@ def join_group_by_token(
         if inv_group_id is None:
             raise InviteInvalidError("Ссылка-приглашение недействительна, отозвана или истекла.")
 
-        group = _lock_group(inv_group_id)
+        group = lock_group(inv_group_id)
         if group is None:
             raise InviteInvalidError("Ссылка-приглашение недействительна, отозвана или истекла.")
 
@@ -448,7 +448,7 @@ def join_group_by_token(
 def leave_group(group_id: uuid.UUID, user_id: uuid.UUID) -> None:
     """Удаляет членство участника из открытой группы под блокировкой строки группы"""
     try:
-        group = _lock_group(group_id)
+        group = lock_group(group_id)
         if group is None:
             raise GroupNotFoundError("Группа не найдена.")
 

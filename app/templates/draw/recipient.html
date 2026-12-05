@@ -48,9 +48,9 @@
         <div class="n-card flex flex-col gap-5 p-6">
           <div class="flex flex-wrap items-center gap-4 border-b border-[var(--border-hairline)] pb-5">
             {{ avatar(rec.avatar_key if rec.avatar_key else None, size='lg') }}
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
+            <div class="flex min-w-0 grow basis-40 flex-col gap-1">
               <p class="text-xs text-[var(--ink-muted)]">Вы дарите подарок</p>
-              <h2 id="recipient-card-heading" class="text-xl font-semibold text-[var(--ink)]">{{ rec.display_name }}</h2>
+              <h2 id="recipient-card-heading" class="break-words text-xl font-semibold text-[var(--ink)]">{{ rec.display_name }}</h2>
             </div>
             {% if chat_href %}
               <a href="{{ chat_href }}" class="n-btn n-btn-secondary n-btn-sm">
@@ -64,13 +64,13 @@
           </div>
 
           <dl class="n-props border-t-0">
-            <div class="n-prop-row">
+            <div class="n-prop-row max-sm:grid-cols-1">
               <dt class="n-prop-key">Предпочтения</dt>
-              <dd class="n-prop-val font-normal text-[var(--ink-body)]">{{ wl.preferences if wl and wl.preferences else 'Не указаны' }}</dd>
+              <dd class="n-prop-val whitespace-pre-line font-normal text-[var(--ink-body)]">{{ wl.preferences if wl and wl.preferences else 'Не указаны' }}</dd>
             </div>
-            <div class="n-prop-row">
+            <div class="n-prop-row max-sm:grid-cols-1">
               <dt class="n-prop-key">Что не дарить</dt>
-              <dd class="n-prop-val font-normal text-[var(--ink-body)]">{{ wl.unwanted_gifts if wl and wl.unwanted_gifts else 'Не указаны' }}</dd>
+              <dd class="n-prop-val whitespace-pre-line font-normal text-[var(--ink-body)]">{{ wl.unwanted_gifts if wl and wl.unwanted_gifts else 'Не указаны' }}</dd>
             </div>
           </dl>
         </div>
@@ -87,7 +87,7 @@
                 <li class="flex flex-col gap-1 p-5">
                   <p class="text-sm font-semibold text-[var(--ink)]">{{ item.title }}</p>
                   {% if item.description %}
-                    <p class="text-sm text-[var(--ink-secondary)]">{{ item.description }}</p>
+                    <p class="whitespace-pre-line text-sm text-[var(--ink-secondary)]">{{ item.description }}</p>
                   {% endif %}
                   {% if item.product_url %}
                     <a href="{{ item.product_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium">

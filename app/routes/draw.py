@@ -4,6 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from werkzeug.exceptions import Forbidden, NotFound
 
+from app.routes.groups import group_urls
 from app.services import draw_service
 from app.services.draw_service import InvalidExclusion
 from app.services.groups import GroupConflictError, GroupForbiddenError, GroupNotFoundError
@@ -74,4 +75,5 @@ def run(group_id: uuid.UUID):
 @bp.get("/groups/<uuid:group_id>/recipient")
 @login_required
 def recipient(group_id: uuid.UUID):
-    return render_template("draw/recipient.html", **draw_service.recipient_view(group_id, current_user.id))
+    context = draw_service.recipient_view(group_id, current_user.id)
+    return render_template("draw/recipient.html", **context, group_urls=group_urls(group_id))

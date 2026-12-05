@@ -28,7 +28,7 @@ class _Field:
     errors: list[str] = field(default_factory=list)
 
 
-def _group_urls(group_id: uuid.UUID) -> dict[str, str | None]:
+def group_urls(group_id: uuid.UUID) -> dict[str, str | None]:
     """Собирает ссылки только для зарегистрированных вложенных разделов группы"""
     views = current_app.view_functions
     return {
@@ -126,7 +126,7 @@ def detail(group_id: uuid.UUID) -> str:
     return render_template(
         "groups/detail.html",
         **context,
-        group_urls=_group_urls(group_id),
+        group_urls=group_urls(group_id),
         invite_action=url_for("groups.invite", group_id=group_id),
         invite_revoke_action=url_for("groups.revoke_invite", group_id=group_id),
         leave_action=url_for("groups.leave", group_id=group_id),

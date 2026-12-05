@@ -387,6 +387,25 @@
     });
   };
 
+  // Как len() на сервере: кодовые точки после strip. maxlength считает UTF-16 и режет эмодзи вдвое раньше
+  const countChars = (field) => [...field.value.trim()].length;
+
+  const initCharLimits = (root = document) => {
+    root.querySelectorAll("[data-max-chars]").forEach((field) => {
+      if (field.dataset.limitBound === "true") return;
+      field.dataset.limitBound = "true";
+
+      const max = Number(field.dataset.maxChars);
+      const check = () => {
+        field.setCustomValidity(countChars(field) > max ? `Не больше ${max} символов.` : "");
+      };
+
+      field.addEventListener("input", check);
+      if (field.form) field.form.addEventListener("reset", () => setTimeout(check));
+      check();
+    });
+  };
+
   const initCharCounters = (root = document) => {
     root.querySelectorAll("[data-char-count]").forEach((badge) => {
       const targetId = badge.getAttribute("data-char-count");
@@ -394,11 +413,11 @@
       if (!field || field.dataset.counterBound === "true") return;
       field.dataset.counterBound = "true";
 
-      const max = parseInt(field.getAttribute("maxlength") || "0", 10);
+      const max = parseInt(field.dataset.maxChars || field.getAttribute("maxlength") || "0", 10);
       if (!max) return;
 
       const update = () => {
-        const len = field.value.length;
+        const len = field.dataset.maxChars ? countChars(field) : field.value.length;
         badge.textContent = `${len} / ${max}`;
         if (len >= max) badge.setAttribute("data-state", "limit");
         else if (len >= Math.floor(max * 0.85)) badge.setAttribute("data-state", "warn");
@@ -785,6 +804,7 @@
     initFormControls(root);
     initSteppers(root);
     initDatepickers(root);
+    initCharLimits(root);
     initCharCounters(root);
     initPasswordStrength(root);
   };

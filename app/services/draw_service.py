@@ -11,6 +11,7 @@ from app.models import Assignment, Exclusion, Group, Membership, User, utc_now
 from app.services.draw import DrawImpossibleError, draw_pairs
 from app.services.groups import GroupConflictError, GroupForbiddenError, GroupNotFoundError
 from app.services.notifications import add_notifications
+from app.services.wishlists import get_membership_wishlist
 
 ANONYMIZED_NAME = "Удалённый участник"
 UNCHANGED_INPUTS = "Состав и исключения не изменились после неудачной попытки."
@@ -217,8 +218,6 @@ def recipient_view(group_id: uuid.UUID, user_id: uuid.UUID) -> dict:
             Group.exchange_at,
             Group.status,
             receiver.id.label("receiver_id"),
-            receiver.preferences,
-            receiver.unwanted_gifts,
             User.display_name,
             User.avatar_key,
         )
@@ -245,6 +244,5 @@ def recipient_view(group_id: uuid.UUID, user_id: uuid.UUID) -> dict:
         },
         "budget": row.budget,
         "recipient": recipient,
-        # Позиции вишлиста появятся в S3-B (CTR-02)
-        "wishlist": {"preferences": row.preferences, "unwanted_gifts": row.unwanted_gifts, "items": []},
+        "wishlist": get_membership_wishlist(row.receiver_id),
     }

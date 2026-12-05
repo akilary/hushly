@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
-{% from "partials/components.html" import alert, badge, field_input, field_textarea, empty_state, group_subnav %}
+{% from "partials/components.html" import alert, badge, field_input, field_textarea, empty_state, group_subnav, confirm_dialog %}
 
 {% set active_nav = 'wishlist' %}
 {% set page_crumb = 'Мой вишлист' %}
@@ -80,7 +80,8 @@
           hint='Размеры одежды и обуви, любимые цвета, интересы.',
           error=e_prefs,
           rows=3,
-          maxlength=500,
+          max_chars=500,
+          client_error_text='Не больше 500 символов.',
           placeholder='Например, размер одежды или предпочтения по формату подарка',
           disabled=is_closed
         ) }}
@@ -93,7 +94,8 @@
           hint='Аллергии, нежелательные категории или ограничения.',
           error=e_unwanted,
           rows=3,
-          maxlength=500,
+          max_chars=500,
+          client_error_text='Не больше 500 символов.',
           placeholder='Укажите ограничения, если они есть',
           disabled=is_closed
         ) }}
@@ -127,11 +129,11 @@
           hint='Короткое и понятное название желаемой вещи.',
           error=e_title,
           required=True,
-          maxlength=120,
+          max_chars=120,
           enterkeyhint='next',
           placeholder='Введите название подарка',
           disabled=is_closed,
-          client_error_text='Введите название позиции.'
+          client_error_text='Введите название длиной до 120 символов.'
         ) }}
 
         {{ field_textarea(
@@ -142,7 +144,8 @@
           hint='Необязательно: цвет, модель, объём или другие детали.',
           error=e_desc,
           rows=3,
-          maxlength=400,
+          max_chars=400,
+          client_error_text='Не больше 400 символов.',
           placeholder='Уточнения для дарителя',
           disabled=is_closed
         ) }}
@@ -155,13 +158,13 @@
           value=f_url,
           hint='Необязательно: адрес формата http:// или https://',
           error=e_url,
-          maxlength=500,
+          max_chars=500,
           inputmode='url',
           spellcheck='false',
           enterkeyhint='done',
           placeholder='https://',
           disabled=is_closed,
-          client_error_text='Укажите корректную ссылку, начиная с http:// или https://'
+          client_error_text='Укажите ссылку http:// или https:// длиной до 500 символов.'
         ) }}
 
         <div class="mt-auto pt-1">
@@ -197,9 +200,9 @@
           <li class="flex flex-col gap-3 p-5">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div class="flex min-w-0 flex-col gap-1">
-                <h3 class="text-sm font-semibold text-[var(--ink)]">{{ item.title }}</h3>
+                <h3 class="break-words text-sm font-semibold text-[var(--ink)]">{{ item.title }}</h3>
                 {% if item.description %}
-                  <p class="text-sm text-[var(--ink-secondary)]">{{ item.description }}</p>
+                  <p class="whitespace-pre-line text-sm text-[var(--ink-secondary)]">{{ item.description }}</p>
                 {% endif %}
                 {% if item.product_url %}
                   <a href="{{ item.product_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium">
@@ -208,12 +211,17 @@
                 {% endif %}
               </div>
               {% if not is_closed %}
-                <form method="post" action="{{ item_delete_url }}" class="shrink-0">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-                  <button type="submit" class="n-btn n-btn-ghost n-btn-sm text-[var(--error-fg)]" aria-label="Удалить позицию {{ item.title }}">
-                    {{ icon('trash', 14) }}<span>Удалить</span>
-                  </button>
-                </form>
+                <button type="button" class="n-btn n-btn-ghost n-btn-sm shrink-0 self-start text-[var(--error-fg)]" data-dialog-open="delete-item-{{ item_id_str }}" aria-label="Удалить позицию {{ item.title }}">
+                  {{ icon('trash', 14) }}<span>Удалить</span>
+                </button>
+                {{ confirm_dialog(
+                  id='delete-item-' ~ item_id_str,
+                  title='Удалить позицию?',
+                  body='Позиция «' ~ item.title ~ '» будет удалена из вишлиста. Отменить это нельзя.',
+                  confirm_label='Удалить',
+                  form_action=item_delete_url,
+                  csrf_value=csrf_token() if csrf_token is defined else ''
+                ) }}
               {% endif %}
             </div>
 
@@ -231,7 +239,10 @@
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
 
                   {% if is_editing and edit_error is defined and edit_error %}
-                    {{ alert(edit_error, variant='error', title='Не удалось обновить позицию') }}
+                    {# Форма может быть далеко внизу списка: фокус прокручивает страницу к ошибке #}
+                    <div tabindex="-1" autofocus>
+                      {{ alert(edit_error, variant='error', title='Не удалось обновить позицию') }}
+                    </div>
                   {% endif %}
 
                   {{ field_input(
@@ -242,8 +253,8 @@
                     value=edit_title_val,
                     error=edit_title_err,
                     required=True,
-                    maxlength=120,
-                    client_error_text='Введите название позиции.'
+                    max_chars=120,
+                    client_error_text='Введите название длиной до 120 символов.'
                   ) }}
 
                   {{ field_textarea(
@@ -253,7 +264,8 @@
                     value=edit_desc_val,
                     error=edit_desc_err,
                     rows=2,
-                    maxlength=400
+                    max_chars=400,
+                    client_error_text='Не больше 400 символов.'
                   ) }}
 
                   {{ field_input(
@@ -263,11 +275,11 @@
                     type='url',
                     value=edit_url_val,
                     error=edit_url_err,
-                    maxlength=500,
+                    max_chars=500,
                     inputmode='url',
                     spellcheck='false',
                     placeholder='https://',
-                    client_error_text='Укажите корректную ссылку, начиная с http:// или https://'
+                    client_error_text='Укажите ссылку http:// или https:// длиной до 500 символов.'
                   ) }}
 
                   <div class="flex flex-wrap items-center gap-2">
@@ -282,7 +294,7 @@
     {% else %}
       {{ empty_state(
         title='Позиций пока нет',
-        description='Добавьте идеи подарков выше или укажите размеры и ограничения, чтобы дарителю было проще сориентироваться.',
+        description='В этом вишлисте нет идей подарков.' if is_closed else 'Добавьте идеи подарков выше или укажите размеры и ограничения, чтобы дарителю было проще сориентироваться.',
         icon_name='gift'
       ) }}
     {% endif %}

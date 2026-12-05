@@ -76,7 +76,7 @@
   </div>
 {% endmacro %}
 
-{% macro field_input(id, name, label, type='text', value='', hint=None, error=None, required=False, autocomplete=None, inputmode=None, enterkeyhint=None, pattern=None, minlength=None, maxlength=None, min=None, max=None, step=None, disabled=False, readonly=False, spellcheck=None, show_password_toggle=False, placeholder='', client_error_text='Проверьте корректность заполнения поля.') %}
+{% macro field_input(id, name, label, type='text', value='', hint=None, error=None, required=False, autocomplete=None, inputmode=None, enterkeyhint=None, pattern=None, minlength=None, maxlength=None, max_chars=None, min=None, max=None, step=None, disabled=False, readonly=False, spellcheck=None, show_password_toggle=False, placeholder='', client_error_text='Проверьте корректность заполнения поля.') %}
   {%- set has_error = error is not none and error != '' -%}
   {%- set describedby_parts = [] -%}
   {%- if hint -%}{% set _ = describedby_parts.append(id ~ '-hint') %}{%- endif -%}
@@ -105,6 +105,7 @@
         {% if pattern %}pattern="{{ pattern }}"{% endif %}
         {% if minlength is not none %}minlength="{{ minlength }}"{% endif %}
         {% if maxlength is not none %}maxlength="{{ maxlength }}"{% endif %}
+        {% if max_chars is not none %}data-max-chars="{{ max_chars }}"{% endif %}
         {% if min is not none %}min="{{ min }}"{% endif %}
         {% if max is not none %}max="{{ max }}"{% endif %}
         {% if step is not none %}step="{{ step }}"{% endif %}
@@ -242,7 +243,7 @@
   </div>
 {% endmacro %}
 
-{% macro field_textarea(id, name, label, value='', hint=None, error=None, required=False, rows=3, maxlength=None, disabled=False, placeholder='', client_error_text='Проверьте корректность заполнения поля.') %}
+{% macro field_textarea(id, name, label, value='', hint=None, error=None, required=False, rows=3, maxlength=None, max_chars=None, disabled=False, placeholder='', client_error_text='Проверьте корректность заполнения поля.') %}
   {%- set has_error = error is not none and error != '' -%}
   {%- set describedby_parts = [] -%}
   {%- if hint -%}{% set _ = describedby_parts.append(id ~ '-hint') %}{%- endif -%}
@@ -252,8 +253,9 @@
       <label for="{{ id }}" class="n-label">
         {{ label }}{% if required %} <span class="text-[var(--error-fg)]" aria-hidden="true">*</span>{% endif %}
       </label>
-      {% if maxlength is not none %}
-        <span class="n-char-count" data-char-count="{{ id }}" aria-hidden="true">0 / {{ maxlength }}</span>
+      {% set limit = max_chars if max_chars is not none else maxlength %}
+      {% if limit is not none %}
+        <span class="n-char-count" data-char-count="{{ id }}" aria-hidden="true">0 / {{ limit }}</span>
       {% endif %}
     </div>
     {% if hint %}
@@ -269,9 +271,10 @@
       {% if has_error %}aria-invalid="true" data-server-invalid="true"{% else %}aria-invalid="false"{% endif %}
       {% if required %}required{% endif %}
       {% if maxlength is not none %}maxlength="{{ maxlength }}"{% endif %}
+      {% if max_chars is not none %}data-max-chars="{{ max_chars }}"{% endif %}
       {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
       {% if disabled %}disabled{% endif %}
-    >{{ value }}</textarea>
+    >{# HTML отбрасывает первый перевод строки внутри textarea: добавляем запасной, чтобы сохранить введенный #}{{ "\n" }}{{ value }}</textarea>
     <p id="{{ id }}-error" class="n-field-error" {% if has_error %}data-server-error="true"{% endif %}>
       <span class="mt-0.5 shrink-0">{{ icon('alert', 15) }}</span>
       <span>{{ error if has_error else client_error_text }}</span>
