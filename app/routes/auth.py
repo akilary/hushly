@@ -12,6 +12,9 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db, login_manager
 from app.models import User
+from app.routes.groups import writer_id
+from app.services import account as account_service
+from app.services.account import AccountBusyError, AccountPasswordError
 
 bp = Blueprint("auth", __name__)
 
@@ -47,6 +50,12 @@ def _safe_next_url(raw: str | None) -> str | None:
     if parts.scheme or parts.netloc:
         return None
     return candidate
+
+
+def _render_profile(profile: dict, **context) -> str:
+    """Рендерит профиль с действием удаления аккаунта"""
+    delete_action = url_for("auth.delete_account")
+    return render_template("auth/profile.html", profile=profile, delete_action=delete_action, **context)
 
 
 def _profile_view(user: User) -> dict[str, str | None]:
@@ -183,7 +192,7 @@ def logout() -> Response:
 def profile() -> Response | tuple[str, int] | str:
     """Отображает и обновляет имя и аватар текущего пользователя"""
     if request.method == "GET":
-        return render_template("auth/profile.html", form=None, profile=_profile_view(current_user))
+        return _render_profile(_profile_view(current_user), form=None)
 
     name = (request.form.get("name") or "").strip()
     avatar_key = (request.form.get("avatar_key") or "").strip()
@@ -204,18 +213,26 @@ def profile() -> Response | tuple[str, int] | str:
             name=_Field(name, name_errors),
             avatar_key=_Field(avatar_key, avatar_errors),
         )
-        return (
-            render_template(
-                "auth/profile.html",
-                form=form,
-                profile=_profile_view(current_user),
-                form_error="Проверьте данные профиля.",
-            ),
-            422,
-        )
+        return _render_profile(_profile_view(current_user), form=form, form_error="Проверьте данные профиля."), 422
 
     current_user.display_name = name
     current_user.avatar_key = avatar_key or None
     db.session.commit()
     flash("Профиль обновлён.", "success")
     return redirect(url_for("auth.profile"))
+
+
+@bp.post("/profile/delete")
+@login_required
+def delete_account() -> Response | tuple[str, int]:
+    """Удаляет аккаунт после подтверждения паролем и завершает сессию"""
+    profile = _profile_view(current_user)
+    try:
+        account_service.delete_account(writer_id(), request.form.get("password", ""))
+    except AccountPasswordError as error:
+        return _render_profile(profile, form=None, delete_error=str(error)), 422
+    except AccountBusyError as error:
+        return _render_profile(profile, form=None, delete_error=str(error)), 409
+    logout_user()
+    flash("Аккаунт удалён.", "info")
+    return redirect(url_for("auth.login"), 303)
