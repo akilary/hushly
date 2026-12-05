@@ -7,10 +7,3 @@ db = SQLAlchemy()
 migrate = Migrate()
 login_manager = LoginManager()
 csrf = CSRFProtect()
-
-
-# До появления модели User (S1-M) все посетители анонимны. Без загрузчика
-# любое обращение к current_user в шаблоне завершается ошибкой.
-@login_manager.user_loader
-def load_user(user_id: str):
-    return None

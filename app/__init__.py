@@ -1,5 +1,7 @@
 from flask import Flask
 
+# Импорт регистрирует таблицы для Flask-Migrate и user_loader
+from app import models  # noqa: F401
 from app.config import build_config
 from app.extensions import csrf, db, login_manager, migrate
 from app.routes import register_blueprints

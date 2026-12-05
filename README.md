@@ -28,7 +28,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }   # существу�
 | `SECRET_KEY` | случайная строка от 32 символов; шаблонные и слабые значения отклоняются |
 | `DATABASE_URL` | `postgresql+psycopg://…`; для Supabase — Session Pooler (порт 5432) с `sslmode=require` |
 | `SESSION_COOKIE_SECURE` | `true` при развертывании по HTTPS, локально `false` |
-| `TEST_DATABASE_URL` | только локальная тестовая PostgreSQL; пока ее нет, пусто |
+| `TEST_DATABASE_URL` | только локальная тестовая PostgreSQL; если ее нет, пусто |
 
 Спецсимволы в пароле внутри URL нужно кодировать (например, `@` → `%40`).
 
@@ -38,7 +38,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }   # существу�
 
 `/health` возвращает `200 {"status":"ok"}`, а если БД недоступна — `503 {"status":"unavailable"}`.
 
-Для запуска применять миграции не нужно: ревизий пока нет. Команда `flask db upgrade` изменяет базу из `DATABASE_URL`, поэтому не используйте ее для проверки.
+Первая ревизия создает таблицы пользователей, групп, членства и приглашений. Команда `flask db upgrade` изменяет базу из `DATABASE_URL`: к рабочей базе ее применяют только по решению разработчика A, для проверки не используют.
 
 ## Тесты
 ```powershell
@@ -59,7 +59,7 @@ postgresql+psycopg://USER:PASSWORD@localhost:5432/hushly_test
 .venv\Scripts\python.exe -m pytest --integration                  # все тесты
 .venv\Scripts\python.exe -m pytest --integration -m integration   # только PostgreSQL
 ```
-С флагом `--integration` отсутствие или отклонение `TEST_DATABASE_URL` — ошибка. Прогон выполняет `SELECT 1` и `upgrade` миграций на тестовой базе (создается служебная таблица `alembic_version`).
+С флагом `--integration` отсутствие или отклонение `TEST_DATABASE_URL` — ошибка. Прогон выполняет `SELECT 1`, `upgrade` миграций на тестовой базе (таблицы остаются) и проверки схемы и ограничений; тестовые данные откатываются.
 
 ## Стек
 Python 3.12, Flask (модульный монолит), Jinja2 + HTMX, Tailwind CSS + daisyUI, Supabase PostgreSQL, Flask-SQLAlchemy, Flask-Migrate, Flask-Login, Flask-WTF, APScheduler (отдельный процесс), Pytest. Жеребьевка — рандомизированный алгоритм Куна. Статические ресурсы хранятся локально.
