@@ -2,7 +2,7 @@
 
 Единый общий источник оперативного контекста для двух разработчиков и их ИИ-агентов. Самодостаточен: локальные документы нужны только для углубленной проверки. Официальное ТЗ и подтвержденные уточнения организаторов имеют приоритет над этим файлом.
 
-Обновлено: 05.12.2026, Sprint 0 (A / Claude Code): первая ревизия `d0b16095c546` применена к общей Supabase и проверена; S1-M — DONE.
+Обновлено: 05.12.2026, Sprint 1 (Antigravity / B): S1-B (регистрация, вход, сессии, профиль по K6–K8) реализован, проверен и влит в `main` (`d61ab37`; `pytest`: 174 passed, 32 skipped; статус REVIEW).
 
 Метки решений: **[УТВ]** утверждено командой · **[ПРЕДЛ]** предложение · **[ОТКР]** открытый вопрос.
 
@@ -144,7 +144,7 @@ A — автор всех изменений моделей и единстве�
 ## 5. Current Sprint
 - **Этап:** Sprint 0 — Foundation.
 - **Цель S0:** запускаемый каркас (A) и общий адаптивный интерфейс (B); проверка на локальной тестовой PostgreSQL.
-- **Факт:** фундамент S0-A, каркас UI S0-B и модели S1-M в `main`; ревизия `d0b16095c546` применена к общей Supabase. Проверки на локальной PostgreSQL 19.0 пройдены (`pytest --integration`: 186 passed, 33 subtests passed, из них 32 интеграционных). Запуск на втором ПК отложен.
+- **Факт:** фундамент S0-A, каркас UI S0-B, модели S1-M и модуль авторизации S1-B (`d61ab37`) в `main`; ревизия `d0b16095c546` применена к общей Supabase. Проверки на локальной PostgreSQL 19.0 пройдены (`pytest --integration`: 186 passed, 33 subtests passed, из них 32 интеграционных); после слияния S1-B быстрый прогон на `main` — `174 passed, 32 skipped`. Запуск на втором ПК отложен.
 - **Условия начала:** выполнены. S0-B может интегрироваться с фундаментом.
 - **Завершение S0:** выполнены критерии S0-A и S0-B и интеграция: страница на `base.html` отдается приложением из `create_app`.
 
@@ -159,7 +159,7 @@ A — автор всех изменений моделей и единстве�
 | S0-B | Дизайн-система и каркас UI | B / Antigravity | P0 | REVIEW | выполнено (`feat/s0-b-ui` влита в `main`) | независимое ревью A | UI всех модулей |
 | S1-M | Модели User, Group, Membership, Invitation, первая миграция | A / Claude Code; проверка Codex | P0 | DONE | выполнено | выполнено (общая БД на `d0b16095c546`) | интеграция S1-B, S2-B, S2-A |
 | S1-A | Алгоритм Куна и тесты | A / Claude Code | P0 | BLOCKED (REG-01) | REG-01, установленный pytest | S2-A | S2-A |
-| S1-B | Регистрация, вход, сессии, профиль | B / Antigravity | P0 | BACKLOG | S0-A | S1-M | интеграция S2-B |
+| S1-B | Регистрация, вход, сессии, профиль | B / Antigravity | P0 | REVIEW | выполнено (`feat/s1-b-auth` влита в `main`) | подключение `auth.register_auth(app)` в `app/routes/__init__.py` (A) и ревью | интеграция S2-B |
 | S2-B | Группы, приглашения, членство | B / Antigravity | P0 | BACKLOG | выполнено (CTR-04 DONE) | S1-M, S1-B; авторежим — S2-A | S2-A, S3-B, S4-B |
 
 **S0-A** — файлы: `requirements.txt`, `.env.example`, `app/__init__.py`, `app/config.py`, `app/extensions.py`, `app/routes/`, `run.py`, `migrations/`, `pytest.ini`, `tests/`, `README.md`. Не входят: модели, алгоритм, `worker.py`, шаблоны, стили.
@@ -229,11 +229,11 @@ A — автор всех изменений моделей и единстве�
 - Ветки: `feat/s0-a-foundation`, `feat/s1-m-models` (влиты в `main`).
 
 ### Разработчик B
-- Задача: S0-B — REVIEW (объединено с `main`): дизайн-система Notion Light & Dark с зимними акцентами, `base.html`, переиспользуемые макросы, все 13 экранов MVP в чистых empty states, локальные ассеты (HTMX 2.0.11, Flatpickr 4.6.13, Tailwind CSS 4.3.5 + daisyUI 5.8.3), preview-тесты и интеграционные тесты K5 с реальным `create_app()` (`pytest` на `main`: 97 passed, 2 skipped).
-- Ветка: `feat/s0-b-ui` (`84f49c9`, `1fcfe78`, `4f39362`, `e2c2787`, `e2ba8dd`), отправлена на GitHub и влита в `main`.
-- Файлы: `app/templates/base.html`, `landing.html`, `partials/` (`icons.html`, `components.html`, `navbar.html`, `flash.html`, `chat_panel.html`, `chat_shell.html`), `auth/` (`login.html`, `register.html`, `profile.html`), `groups/` (`index.html`, `new.html`, `detail.html`, `_invite.html`, `join.html`), `wishlist/index.html`, `draw/recipient.html`, `progress/index.html`, `notifications/index.html`; `app/static/css/` (`input.css`, собранный `app.css`), `app/static/js/app.js`, `app/static/images/hushly-mark.svg`, `app/static/vendor/` (`htmx.min.js`, `flatpickr/`); `package.json`, `package-lock.json`; `tests/preview/` (`app.py`, `test_templates.py`, `test_integration_k5.py`).
-- Сборка CSS: `npm run build:css` (`npm run sync:vendor` для обновления `app/static/vendor/`). В коммите `1fcfe78` добавлены `node_modules/` и `npm-debug.log*` в `.gitignore` (на подтверждение A).
-- Контракты (§9) и подготовка S1-B/S1-M: K5 полностью проверен с `create_app()` (реальный `csrf_token()`, `X-CSRFToken`, `current_user`, 401/409/422, статика без CDN); шаблоны `auth/*` проверены под K8 (поля `name`, `email`, `password`, `avatar_key`, `next`, 422-ошибки). Для S1-M просьба к A: добавить `groups.created_at` (TIMESTAMPTZ UTC) для детерминированной сортировки `/groups`, `users.avatar_key` как `VARCHAR(32)` nullable (8 ключей: `pine`, `gift`, `snowflake`, `star`, `bell`, `candy`, `mug`, `candle`), опционально `invitations.created_at` (TIMESTAMPTZ UTC), и согласовать CTR-04 (один токен с хранением только `token_hash` для ссылки и ввода кода). Расхождений с §9 нет.
+- Задачи: S0-B — REVIEW (в `main`, `b009475`). S1-B — REVIEW (в `main`, `d61ab37`): реализованы `app/routes/auth.py` (`/register`, `/login`, `/logout`, `/profile`, `register_auth(app)`) и `tests/test_auth.py` (20 тестов по K6–K8); очищены лишние комментарии в UI-файлах и добавлены аннотации сигнатур и короткие docstrings в 5 Python-модулях B.
+- Ветки: `feat/s0-b-ui`, `feat/s1-b-auth` (`63c5089`, `c35e011`, `ef9e4e9` → merge `d61ab37` в `main`).
+- Файлы: `app/routes/auth.py`, `tests/test_auth.py`, `app/templates/` (`base.html`, `landing.html`, `partials/`, `auth/`, `groups/`, `wishlist/`, `draw/`, `progress/`, `notifications/`), `app/static/` (`css/input.css`, собранный `css/app.css`, `js/app.js`, `images/hushly-mark.svg`, `vendor/`), `package.json`, `package-lock.json`, `tests/preview/` (`app.py`, `test_templates.py`, `test_integration_k5.py`).
+- Сборка CSS: `npm run build:css` (`npm run sync:vendor` для обновления `app/static/vendor/`).
+- Контракты (§9): K5, K6–K8 соблюдены; расхождений с §9 нет. Модули A (`app/routes/__init__.py`, `tests/test_app.py`, `app/models.py`) не изменялись; для подключения Blueprint `auth` просим A добавить `auth.register_auth(app)` в `app/routes/__init__.py` и обновить `test_login_view_is_not_set_before_auth_blueprint`.
 
 ## 8. Dependencies
 
@@ -403,6 +403,8 @@ Claude Code и Codex не редактируют один файл одновр�
 
 - S0-A и S1-M (05.12.2026): локальная PostgreSQL 19.0; `pytest --integration` — 186 passed, 33 subtests passed (32 интеграционных); ревизия `d0b16095c546`, downgrade и upgrade подтверждены; независимая проверка Codex пройдена.
 
+- S1-B (05.12.2026, `feat/s1-b-auth` → `main`, `d61ab37`): `npm run build:css` — OK; `pytest` на `main` — 174 passed, 32 skipped, 33 subtests passed (включая 20 тестов `tests/test_auth.py`: регистрация, хеш пароля, нормализация/дубль email с rollback, единый 422 на входе, защита `next`, профиль/аватар, CSRF, выход, 302 и HTMX 401; проверен и обратный порядок запуска с `test_app.py`).
+
 - Supabase (05.12.2026): PostgreSQL 17.12; `d0b16095c546` применена; колонки, ограничения и индексы совпали с локальной БД, расхождений с моделями нет; `SELECT 1` и `/health` — 200. С публичным ключом REST по пяти таблицам и GraphQL отвечают 503 `PGRST002`, данных не отдают. Это подтверждает текущую недоступность API, но не отсутствие прав у API-ролей: права у них есть (SEC-01). Тесты с записью в Supabase не выполнялись.
 
 Не проверено: доступ через API при включенном Data API (права ролей это позволят), чистая установка на Python 3.12 на втором ПК (на ПК B установлен Python 3.15.1), Secure cookie через реальный HTTPS, email, производительность.
@@ -411,6 +413,12 @@ Claude Code и Codex не редактируют один файл одновр�
 
 ## 14. Handoff
 Новые записи добавлять сверху, чужие не удалять.
+
+**05.12.2026 · B · S1-B (интеграция в `main`)**
+- Ветка `feat/s1-b-auth` (`63c5089`, `c35e011`, `ef9e4e9`) объединена с `main` (`d61ab37`). Статус S1-B: REVIEW.
+- Реализовано по K6–K8: `app/routes/auth.py` (`GET/POST /register`, `GET/POST /login`, `POST /logout`, `GET/POST /profile`, `register_auth(app)`), `tests/test_auth.py` (20 тестов). Дополнительно очищены лишние комментарии в UI-файлах B (`63c5089`) и добавлены аннотации сигнатур + короткие docstrings без точки в 5 Python-модулях B (`ef9e4e9`).
+- Проверки на `main`: `pytest -q` — **174 passed, 32 skipped, 33 subtests passed** (`0` ошибок); `npm run build:css` — OK; модули A не изменялись.
+- Для A: просим подключить Blueprint `auth` вызовом `auth.register_auth(app)` в `app/routes/__init__.py` (задаёт `login_manager.login_view = "auth.login"` и `unauthorized_handler` для HTMX `401` + `HX-Redirect`) и обновить `tests/test_app.py::test_login_view_is_not_set_before_auth_blueprint`.
 
 **05.12.2026 · A · общая БД готова**
 - Ревизия `d0b16095c546` применена к общей Supabase; таблицы `users`, `groups`, `memberships`, `invitations` пусты.
@@ -478,7 +486,7 @@ Claude Code и Codex не редактируют один файл одновр�
 
 ## 15. Next Actions
 **A:** передать B доступ к общей БД; SEC-01 до публичного развертывания и реальных персональных данных; запуск на втором ПК; S2-A после S1-A (REG-01).
-**B:** получить ревью A по S0-B → ветка `feat/s1-b-auth` → реализация S1-B (регистрация, вход, сессии, профиль по K6–K8).
+**B:** получить ревью A по S0-B и S1-B (подключение `auth.register_auth(app)` в `app/routes/__init__.py`) → согласовать маршрут отзыва приглашения → ветка `feat/s2-b-groups` → реализация S2-B (группы, многоразовая ссылка без кода по CTR-04, членство, убрать вход по коду из UI).
 **Команда:** задать трекеру REG-01, REG-02, REG-03.
 
 ## 16. Правила ИИ-агентов и Git
