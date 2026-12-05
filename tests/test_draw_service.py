@@ -489,6 +489,7 @@ def test_recipient_view_returns_exactly_own_data(context):
         "group": common | {"status": "OPEN"},
         "budget": Decimal("5000.00"),
         "recipient": None,
+        "assignment": None,
         "wishlist": {"preferences": None, "unwanted_gifts": None, "items": []},
     }
 
@@ -500,6 +501,7 @@ def test_recipient_view_returns_exactly_own_data(context):
             "group": common | {"status": "DRAWN"},
             "budget": Decimal("5000.00"),
             "recipient": {"display_name": NAMES[receiver], "avatar_key": None},
+            "assignment": {"purchased_at": None, "revealed_at": None},
             "wishlist": {
                 "preferences": f"Пожелание {receiver}",
                 "unwanted_gifts": f"Не дарить {receiver}",

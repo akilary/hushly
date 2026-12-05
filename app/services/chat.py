@@ -8,6 +8,7 @@ from app.extensions import db
 from app.models import Assignment, Group, Membership, Message, User
 from app.services.draw_service import ANONYMIZED_NAME
 from app.services.groups import GroupConflictError, GroupNotFoundError, format_local_dt, lock_group
+from app.services.lifecycle import revealed_santa
 from app.services.notifications import add_notifications
 from app.services.wishlists import clean_fields
 
@@ -92,16 +93,20 @@ def chat_view(group_id: uuid.UUID, user_id: uuid.UUID, channel: str) -> dict:
     chat = find_chat(group_id, user_id, channel)
     assigned = chat.assignment_id is not None
     messages, has_older = message_page(chat.assignment_id, channel) if assigned else ([], False)
-    # Имя читается только в канале получателя: для Санты оно не должно попасть даже в контекст
-    recipient_name = None
+    # Имя собеседника читается напрямую только в канале получателя: имя Санты — лишь после его раскрытия
+    recipient_name = santa_name = None
     if assigned and channel == "recipient":
         name = db.session.scalar(select(User.display_name).where(User.id == chat.partner_id))
         recipient_name = name or ANONYMIZED_NAME
+    elif assigned:
+        santa = revealed_santa(chat.assignment_id)
+        santa_name = santa["display_name"] if santa else None
     return {
         "group": {"id": group_id, "name": chat.name, "status": chat.status},
         "channel": channel,
         "assigned": assigned,
         "recipient_name": recipient_name,
+        "santa_name": santa_name,
         "can_send": assigned and chat.status in WRITABLE_STATUSES,
         "messages": messages,
         "has_older": has_older,

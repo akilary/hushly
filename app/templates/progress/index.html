@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
-{% from "partials/components.html" import badge, progress_meter, empty_state, group_subnav %}
+{% from "partials/components.html" import badge, alert, avatar, progress_meter, empty_state, group_subnav, confirm_dialog %}
 
 {% set active_nav = 'progress' %}
 {% set page_crumb = 'Прогресс обмена' %}
@@ -15,6 +15,18 @@
 {% set has_assignment = has_assignment if has_assignment is defined else False %}
 {% set my_purchased = my_purchased if my_purchased is defined else False %}
 {% set my_received = my_received if my_received is defined else False %}
+{% set can_purchase = can_purchase if can_purchase is defined else has_assignment %}
+{% set can_receive = can_receive if can_receive is defined else has_assignment %}
+{% set can_reveal = can_reveal if can_reveal is defined else False %}
+{% set is_revealed = is_revealed if is_revealed is defined else False %}
+{% set santa = santa if santa is defined else None %}
+{% set status = grp.get('status') %}
+{% set status_notes = {
+  'OPEN': 'Отметки станут доступны после жеребьёвки.',
+  'DRAWN': 'Получение подарка и раскрытие станут доступны в день вручения.',
+  'EXCHANGE': 'День вручения наступил: можно отметить получение и при желании раскрыться.',
+  'COMPLETED': 'Группа завершена: отметки доступны только для чтения.'
+} %}
 
 {% block title %}Прогресс обмена — Hushly{% endblock %}
 
@@ -34,6 +46,13 @@
   </div>
 
   {{ group_subnav(group_id=grp_id, active='progress', urls=group_urls if group_urls is defined else None) }}
+
+  {% if progress_error is defined and progress_error %}
+    {{ alert(progress_error, variant='error', title='Действие не выполнено') }}
+  {% endif %}
+  {% if status in status_notes %}
+    <p class="text-sm text-[var(--ink-secondary)]">{{ status_notes[status] }}</p>
+  {% endif %}
 
   <section aria-label="Сводные показатели" class="n-metric-strip n-metric-strip-4">
     <div class="n-metric-cell">
@@ -111,8 +130,8 @@
           <form method="post" action="{{ purchased_action if purchased_action is defined else '/groups/empty/gift/purchased' }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
             <input type="hidden" name="desired_state" value="{{ 'false' if my_purchased else 'true' }}">
-            <button type="submit" class="n-btn n-btn-primary w-full" {% if not has_assignment %}disabled{% endif %}>
-              Подарок куплен
+            <button type="submit" class="n-btn {{ 'n-btn-secondary' if my_purchased else 'n-btn-primary' }} w-full" {% if not can_purchase %}disabled{% endif %}>
+              {{ 'Снять отметку о покупке' if my_purchased else 'Подарок куплен' }}
             </button>
           </form>
         </div>
@@ -130,13 +149,52 @@
           <form method="post" action="{{ received_action if received_action is defined else '/groups/empty/gift/received' }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
             <input type="hidden" name="desired_state" value="{{ 'false' if my_received else 'true' }}">
-            <button type="submit" class="n-btn n-btn-secondary w-full" {% if not has_assignment %}disabled{% endif %}>
-              Подарок получен
+            <button type="submit" class="n-btn n-btn-secondary w-full" {% if not can_receive %}disabled{% endif %}>
+              {{ 'Снять отметку о получении' if my_received else 'Подарок получен' }}
             </button>
           </form>
         </div>
       </div>
     </section>
   </div>
+
+  {% if has_assignment %}
+    <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-2">
+      <section class="n-card flex min-w-0 flex-col gap-3.5 p-6" aria-labelledby="santa-heading">
+        <h2 id="santa-heading" class="text-sm font-semibold">Мой Тайный Санта</h2>
+        {% if santa %}
+          <div class="flex min-w-0 items-center gap-3">
+            {{ avatar(santa.avatar_key, size='lg') }}
+            <p class="min-w-0 break-words text-base font-semibold text-[var(--ink)]">{{ santa.display_name }}</p>
+          </div>
+        {% else %}
+          <p class="text-xs leading-relaxed text-[var(--ink-muted)]">Имя появится, только если ваш Санта сам решит раскрыться.</p>
+        {% endif %}
+      </section>
+
+      <section class="n-card-surface flex flex-col gap-3.5 p-6" aria-labelledby="reveal-heading">
+        <h2 id="reveal-heading" class="text-sm font-semibold">Добровольное раскрытие</h2>
+        <p class="text-xs leading-relaxed text-[var(--ink-muted)]">
+          {{ 'Ваш получатель видит, что вы были его Тайным Сантой.' if is_revealed else 'Начиная с даты вручения вы можете по желанию раскрыть своё имя получателю. Отменить это нельзя.' }}
+        </p>
+        <button type="button" class="n-btn n-btn-secondary w-full" data-dialog-open="reveal-self-dialog" {% if not can_reveal %}disabled{% endif %}>
+          {{ 'Имя раскрыто' if is_revealed else 'Раскрыть себя получателю' }}
+        </button>
+      </section>
+    </div>
+  {% endif %}
 </div>
+
+{% if can_reveal and reveal_action is defined %}
+{{ confirm_dialog(
+  id='reveal-self-dialog',
+  title='Раскрыть своё имя получателю?',
+  body='После подтверждения ваш получатель увидит, что именно вы были его Тайным Сантой. Чужие пары останутся скрыты.',
+  confirm_label='Раскрыть себя',
+  cancel_label='Отмена',
+  form_action=reveal_action,
+  confirm_variant='primary',
+  csrf_value=csrf_token() if csrf_token is defined else ''
+) }}
+{% endif %}
 {% endblock %}

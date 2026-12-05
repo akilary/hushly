@@ -8,6 +8,7 @@ from app.routes.groups import group_urls
 from app.services import draw_service
 from app.services.draw_service import InvalidExclusion
 from app.services.groups import GroupConflictError, GroupForbiddenError, GroupNotFoundError
+from app.services.lifecycle import PURCHASE_STATUSES, REVEAL_STATUSES
 
 bp = Blueprint("draw", __name__)
 
@@ -76,4 +77,11 @@ def run(group_id: uuid.UUID):
 @login_required
 def recipient(group_id: uuid.UUID):
     context = draw_service.recipient_view(group_id, current_user.id)
+    status, assignment = context["group"]["status"], context["assignment"]
+    if assignment is not None:
+        if status in PURCHASE_STATUSES:
+            context["purchased_action"] = url_for("progress.purchased", group_id=group_id)
+        if status in REVEAL_STATUSES and assignment["revealed_at"] is None:
+            context["reveal_action"] = url_for("progress.reveal", group_id=group_id)
+            context["can_reveal"] = True
     return render_template("draw/recipient.html", **context, group_urls=group_urls(group_id))

@@ -96,6 +96,12 @@
         <dt class="n-prop-key">{{ icon('gift', 15) }}<span>Вручение</span></dt>
         <dd class="n-prop-val tabular-nums">{{ grp_exchange_at if grp_exchange_at else '—' }}</dd>
       </div>
+      {% if grp_status == 'OPEN' and auto_draw is defined %}
+        <div class="n-prop-row">
+          <dt class="n-prop-key">{{ icon('shuffle', 15) }}<span>Запуск жеребьёвки</span></dt>
+          <dd class="n-prop-val">{{ 'Автоматически в назначенную дату' if auto_draw else 'Вручную организатором' }}</dd>
+        </div>
+      {% endif %}
     </dl>
   </section>
 

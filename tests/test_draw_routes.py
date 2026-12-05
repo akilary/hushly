@@ -214,7 +214,9 @@ def test_each_member_sees_only_own_recipient(app, group):
         _, context = templates[-1]
 
         assert response.status_code == 200
-        assert view_keys(app, context) == {"group", "budget", "recipient", "wishlist", "group_urls"}
+        expected = {"group", "budget", "recipient", "assignment", "wishlist", "group_urls", "purchased_action"}
+        assert view_keys(app, context) == expected
+        assert context["assignment"] == {"purchased_at": None, "revealed_at": None}
         assert context["recipient"] == {"display_name": NAMES[receiver], "avatar_key": None}
         for other_user in set(group.users) - {user_id}:
             assert str(other_user) not in page

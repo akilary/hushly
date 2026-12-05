@@ -7,11 +7,11 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import case
+from sqlalchemy import case, func
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
-from app.models import Group, Invitation, Membership, User, utc_now
+from app.models import Assignment, Group, Invitation, Membership, User, utc_now
 
 LOCAL_TZ = ZoneInfo("Asia/Almaty")
 MAX_GROUP_NAME_LEN = 120
@@ -230,6 +230,19 @@ def create_group(
     return group
 
 
+def progress_counts(group_id: uuid.UUID) -> dict[str, int]:
+    """Возвращает только агрегаты группы без имён, пар и времени отметок"""
+    row = db.session.execute(
+        db.select(
+            func.count(Assignment.id),
+            func.count(Assignment.purchased_at),
+            func.count(Assignment.received_at),
+            func.count(Assignment.revealed_at),
+        ).where(Assignment.group_id == group_id)
+    ).one()
+    return dict(zip(("total", "purchased", "received", "revealed"), row))
+
+
 def get_group_detail(
     group_id: uuid.UUID,
     user_id: uuid.UUID,
@@ -288,7 +301,8 @@ def get_group_detail(
         },
         "my_role": membership.role,
         "members": members,
-        "progress": None,
+        "progress": progress_counts(group.id),
+        "auto_draw": group.auto_draw,
         "invite_active": active_invite is not None,
         "invite_expires_at": format_local_dt(active_invite.expires_at) if active_invite is not None else "",
     }

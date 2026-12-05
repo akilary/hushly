@@ -122,8 +122,8 @@
               </button>
             </form>
           {% else %}
-            <button type="button" class="n-btn n-btn-primary w-full" disabled title="Отметка покупки появится на следующем этапе">
-              Отметить: подарок куплен
+            <button type="button" class="n-btn n-btn-primary w-full" disabled title="Сейчас отметка недоступна">
+              {{ 'Подарок куплен ✓' if is_purchased else 'Отметить: подарок куплен' }}
             </button>
           {% endif %}
         </section>

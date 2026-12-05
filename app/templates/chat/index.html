@@ -50,10 +50,18 @@
       <section class="n-card flex min-w-0 flex-col overflow-hidden lg:col-span-8" aria-labelledby="chat-heading">
         <div class="flex flex-col gap-0.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-3.5">
           <h2 id="chat-heading" class="break-words text-sm font-semibold text-[var(--ink)]">
-            {{ 'Переписка с Тайным Сантой' if channel == 'santa' else 'Получатель: ' ~ recipient_name }}
+            {% if channel == 'santa' %}
+              {{ 'Тайный Санта: ' ~ santa_name if santa_name else 'Переписка с Тайным Сантой' }}
+            {% else %}
+              Получатель: {{ recipient_name }}
+            {% endif %}
           </h2>
           <p class="text-xs text-[var(--ink-muted)]">
-            {{ 'Имя отправителя вам не передаётся.' if channel == 'santa' else 'Ваше имя получателю не показывается.' }}
+            {% if channel == 'santa' %}
+              {{ 'Ваш Санта раскрылся.' if santa_name else 'Имя отправителя вам не передаётся.' }}
+            {% else %}
+              Ваше имя получателю не показывается, пока вы не раскроетесь сами.
+            {% endif %}
             {% if can_send %}Новые сообщения появляются примерно за 5 с.{% endif %}
           </p>
         </div>

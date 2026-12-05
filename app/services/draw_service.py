@@ -2,6 +2,7 @@ import hashlib
 import json
 import random
 import uuid
+from datetime import datetime
 
 from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import aliased
@@ -95,41 +96,47 @@ def check_pairs(pairs: dict, member_ids, exclusions) -> None:
         raise RuntimeError("Жеребьёвка вернула некорректное распределение")
 
 
+def draw_locked_group(
+    group: Group, organizer_ids: list[uuid.UUID], now: datetime, rng: random.Random | None = None
+) -> str | None:
+    """Жеребьёвка под уже взятой блокировкой группы без commit; возвращает причину отказа или None"""
+    members = participants(group.id)
+    exclusions = exclusion_pairs(group.id, members)
+    inputs_hash = hash_draw_inputs(members, exclusions)
+    if inputs_hash == group.failed_inputs_hash:
+        return UNCHANGED_INPUTS
+
+    reason = impossibility_reason(members, exclusions)
+    if reason is None:
+        try:
+            pairs = draw_pairs(list(members), exclusions, rng)
+        except DrawImpossibleError:
+            reason = NO_DISTRIBUTION
+    if reason is not None:
+        group.failed_inputs_hash = inputs_hash
+        add_notifications(organizer_ids, group.id, "draw_impossible", f"{group.id}:{inputs_hash}")
+        return reason
+
+    check_pairs(pairs, members, exclusions)
+    db.session.execute(
+        insert(Assignment),
+        [{"group_id": group.id, "giver_id": giver, "receiver_id": receiver} for giver, receiver in pairs.items()],
+    )
+    add_notifications([user for user, _ in members.values()], group.id, "draw_done", str(group.id))
+    group.status = "DRAWN"
+    group.drawn_at = now
+    group.failed_inputs_hash = None
+    return None
+
+
 def run_draw(group_id: uuid.UUID, user_id: uuid.UUID, rng: random.Random | None = None) -> str | None:
     """Возвращает причину отказа, если распределение невозможно, и None после успешной жеребьёвки"""
     try:
         group = lock_group_for_organizer(group_id, user_id)
         check_open(group)
-        members = participants(group.id)
-        exclusions = exclusion_pairs(group.id, members)
-        inputs_hash = hash_draw_inputs(members, exclusions)
-        if inputs_hash == group.failed_inputs_hash:
-            db.session.rollback()
-            return UNCHANGED_INPUTS
-
-        reason = impossibility_reason(members, exclusions)
-        if reason is None:
-            try:
-                pairs = draw_pairs(list(members), exclusions, rng)
-            except DrawImpossibleError:
-                reason = NO_DISTRIBUTION
-        if reason is not None:
-            group.failed_inputs_hash = inputs_hash
-            add_notifications([user_id], group.id, "draw_impossible", f"{group.id}:{inputs_hash}")
-            db.session.commit()
-            return reason
-
-        check_pairs(pairs, members, exclusions)
-        db.session.execute(
-            insert(Assignment),
-            [{"group_id": group.id, "giver_id": giver, "receiver_id": receiver} for giver, receiver in pairs.items()],
-        )
-        add_notifications([user for user, _ in members.values()], group.id, "draw_done", str(group.id))
-        group.status = "DRAWN"
-        group.drawn_at = utc_now()
-        group.failed_inputs_hash = None
+        reason = draw_locked_group(group, [user_id], utc_now(), rng)
         db.session.commit()
-        return None
+        return reason
     except Exception:
         db.session.rollback()
         raise
@@ -218,6 +225,8 @@ def recipient_view(group_id: uuid.UUID, user_id: uuid.UUID) -> dict:
             Group.exchange_at,
             Group.status,
             receiver.id.label("receiver_id"),
+            Assignment.purchased_at,
+            Assignment.revealed_at,
             User.display_name,
             User.avatar_key,
         )
@@ -231,9 +240,10 @@ def recipient_view(group_id: uuid.UUID, user_id: uuid.UUID) -> dict:
     if row is None:
         raise GroupNotFoundError("Группа не найдена.")
 
-    recipient = None
+    recipient = assignment = None
     if row.receiver_id is not None:
         recipient = {"display_name": row.display_name or ANONYMIZED_NAME, "avatar_key": row.avatar_key}
+        assignment = {"purchased_at": row.purchased_at, "revealed_at": row.revealed_at}
     return {
         "group": {
             "id": group_id,
@@ -244,5 +254,6 @@ def recipient_view(group_id: uuid.UUID, user_id: uuid.UUID) -> dict:
         },
         "budget": row.budget,
         "recipient": recipient,
+        "assignment": assignment,
         "wishlist": get_membership_wishlist(row.receiver_id),
     }
