@@ -259,3 +259,32 @@ def test_logout_clears_session(auth_client: FlaskClient) -> None:
     assert out.headers["Location"].endswith("/login")
 
     assert auth_client.get("/profile").status_code == 302
+
+
+def test_registration_returns_to_the_safe_next_page(auth_client: FlaskClient) -> None:
+    """Приглашенный без аккаунта после регистрации возвращается к приглашению"""
+    page = auth_client.get("/register", query_string={"next": "/join/token"}).get_data(as_text=True)
+    assert 'name="next" value="/join/token"' in page and 'href="/login?next=/join/token"' in page
+    login_page = auth_client.get("/login", query_string={"next": "/join/token"}).get_data(as_text=True)
+    assert 'href="/register?next=/join/token"' in login_page
+
+    data = {"csrf_token": _csrf_token(auth_client, "/register"), "next": "/join/token"}
+    invalid = auth_client.post("/register", data=data | {"name": "", "email": "x", "password": "1"})
+    assert invalid.status_code == 422 and 'name="next" value="/join/token"' in invalid.get_data(as_text=True)
+    data |= {"name": "Алиса", "email": "alice@example.test", "password": "Password123!"}
+    response = auth_client.post("/register", data=data)
+
+    assert response.status_code == 302 and response.headers["Location"] == "/join/token"
+
+
+@pytest.mark.parametrize("bad_next", ["https://evil.example", "//evil.example", "/\\evil.example"])
+def test_registration_ignores_external_next(auth_client: FlaskClient, bad_next: str) -> None:
+    """Внешний адрес не попадает ни в форму, ни в перенаправление"""
+    page = auth_client.get("/register", query_string={"next": bad_next}).get_data(as_text=True)
+    assert 'name="next"' not in page
+    token = _csrf_token(auth_client, "/register")
+    data = {"csrf_token": token, "next": bad_next, "name": "Алиса", "email": "a@example.test"}
+
+    response = auth_client.post("/register", data=data | {"password": "Password123!"})
+
+    assert response.headers["Location"] == "/profile"

@@ -30,6 +30,9 @@
 
     <form method="post" action="{{ form_action if form_action is defined else '/register' }}" class="flex flex-col gap-5">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+      {% if next_url is defined and next_url %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+      {% endif %}
 
       {{ field_input(
         id='reg-name',
@@ -92,7 +95,7 @@
   </section>
 
   <p class="text-sm text-[var(--ink-secondary)]">
-    Уже есть аккаунт? <a href="/login" class="font-medium">Войти</a>
+    Уже есть аккаунт? <a href="/login{% if next_url is defined and next_url %}?next={{ next_url|urlencode }}{% endif %}" class="font-medium">Войти</a>
   </p>
 </div>
 {% endblock %}

@@ -52,7 +52,7 @@
       {% else %}
         <div class="flex flex-col gap-2.5">
           <a href="/login?next={{ target_action }}" class="n-btn n-btn-primary w-full">Войти, чтобы вступить</a>
-          <a href="/register" class="n-btn n-btn-secondary w-full">Создать аккаунт</a>
+          <a href="/register?next={{ target_action }}" class="n-btn n-btn-secondary w-full">Создать аккаунт</a>
         </div>
       {% endif %}
     {% else %}

@@ -71,7 +71,7 @@
   </section>
 
   <p class="text-sm text-[var(--ink-secondary)]">
-    Нет аккаунта? <a href="/register" class="font-medium">Создать аккаунт</a>
+    Нет аккаунта? <a href="/register{% if next_url is defined and next_url %}?next={{ next_url|urlencode }}{% endif %}" class="font-medium">Создать аккаунт</a>
   </p>
 </div>
 {% endblock %}

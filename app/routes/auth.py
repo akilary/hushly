@@ -86,11 +86,14 @@ def register_auth(app: Flask) -> None:
 @bp.route("/register", methods=["GET", "POST"])
 def register() -> Response | tuple[str, int] | str:
     """Регистрирует нового пользователя и открывает сессию"""
+    raw_next = request.form.get("next") if request.method == "POST" else request.args.get("next")
+    safe_next = _safe_next_url(raw_next)
+
     if current_user.is_authenticated:
-        return redirect(url_for("auth.profile"))
+        return redirect(safe_next or url_for("auth.profile"))
 
     if request.method == "GET":
-        return render_template("auth/register.html", form=None)
+        return render_template("auth/register.html", form=None, next_url=safe_next)
 
     name = (request.form.get("name") or "").strip()
     email = (request.form.get("email") or "").strip().lower()
@@ -122,7 +125,8 @@ def register() -> Response | tuple[str, int] | str:
     )
 
     if name_errors or email_errors or password_errors:
-        return render_template("auth/register.html", form=form, form_error="Проверьте заполненные поля."), 422
+        error = "Проверьте заполненные поля."
+        return render_template("auth/register.html", form=form, form_error=error, next_url=safe_next), 422
 
     user = User(
         email=email,
@@ -136,11 +140,12 @@ def register() -> Response | tuple[str, int] | str:
         # Занятый email ловим через ограничение БД с откатом, чтобы избежать гонки при параллельной регистрации
         db.session.rollback()
         form.email.errors.append("Эта почта уже зарегистрирована.")
-        return render_template("auth/register.html", form=form, form_error="Не удалось завершить регистрацию."), 422
+        error = "Не удалось завершить регистрацию."
+        return render_template("auth/register.html", form=form, form_error=error, next_url=safe_next), 422
 
     login_user(user)
     flash("Аккаунт создан.", "success")
-    return redirect(url_for("auth.profile"))
+    return redirect(safe_next or url_for("auth.profile"))
 
 
 @bp.route("/login", methods=["GET", "POST"])
