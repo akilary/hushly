@@ -10,6 +10,8 @@ from sqlalchemy.engine import make_url
 from app import create_app
 from app.models import utc_now
 from app.services.lifecycle import run_tick
+from app.services.mail import Sender, build_sender
+from app.services.notifications import deliver_emails
 
 INTERVAL_SECONDS = 60
 
@@ -26,6 +28,15 @@ def tick(app: Flask) -> bool:
         return False
 
 
+def mail_tick(app: Flask, send: Sender) -> bool:
+    try:
+        with app.app_context():
+            return deliver_emails(send, app.config["MAIL_FROM"], app.config.get("APP_BASE_URL", ""), utc_now()) == 0
+    except Exception as error:
+        log.error("рассылка не выполнена: %s", type(error).__name__)
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Фоновые задачи Hushly")
     parser.add_argument("--once", action="store_true", help="выполнить один проход и выйти (для внешнего cron)")
@@ -37,19 +48,25 @@ def main(argv: list[str] | None = None) -> int:
     url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
     # Переходы необратимы: цель видна до первого прохода, учетные данные не выводятся
     log.info("база данных: %s:%s/%s", url.host, url.port, url.database)
+    send = build_sender(app.config)
+    log.info("почта: %s", app.config.get("MAIL_TRANSPORT") or "отключена")
+    jobs = [(tick, [app])] + ([(mail_tick, [app, send])] if send else [])
 
     if once:
-        return 0 if tick(app) else 1
+        results = [job(*args) for job, args in jobs]
+        return 0 if all(results) else 1
     scheduler = BlockingScheduler(timezone=UTC)
-    scheduler.add_job(
-        tick,
-        "interval",
-        args=[app],
-        seconds=INTERVAL_SECONDS,
-        max_instances=1,
-        coalesce=True,
-        next_run_time=datetime.now(UTC),
-    )
+    # Отдельные задачи: медленный почтовый сервер не задерживает переходы групп
+    for job, args in jobs:
+        scheduler.add_job(
+            job,
+            "interval",
+            args=args,
+            seconds=INTERVAL_SECONDS,
+            max_instances=1,
+            coalesce=True,
+            next_run_time=datetime.now(UTC),
+        )
     try:
         scheduler.start()
     except KeyboardInterrupt:

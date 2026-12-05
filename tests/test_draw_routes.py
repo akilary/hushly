@@ -189,10 +189,10 @@ def test_recipient_before_draw(app, group):
 
 
 def view_keys(app, context: dict) -> set:
-    # Все, что маршрут передал в шаблон сверх служебных переменных Flask
+    # Все, что маршрут передал в шаблон сверх служебных переменных Flask и общего счетчика навигации
     with app.test_request_context(), rendered(app) as templates:
         render_template_string("")
-    return set(context) - set(templates[-1][1])
+    return set(context) - set(templates[-1][1]) - {"notifications_url", "unread_notifications_count"}
 
 
 def test_each_member_sees_only_own_recipient(app, group):

@@ -694,7 +694,7 @@ def test_unimplemented_links_are_inactive_and_budget_attrs_match_server(groups_a
     for path in ("/groups", f"/groups/{group_id}", "/profile"):
         html = client.get(path).get_data(as_text=True)
         assert 'href="/"' not in html
-        assert 'href="/notifications"' not in html
+        assert 'href="/notifications"' in html
         assert 'action="/profile/delete"' not in html
 
     detail_html = client.get(f"/groups/{group_id}").get_data(as_text=True)

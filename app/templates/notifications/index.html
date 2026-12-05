@@ -7,6 +7,7 @@
 {% set notif_list = notifications if notifications is defined and notifications else [] %}
 {% set active_filter = current_filter if current_filter is defined and current_filter else 'all' %}
 {% set unread_count = unread_notifications_count if unread_notifications_count is defined and unread_notifications_count else 0 %}
+{% set all_count = total_count if total_count is defined else notif_list|length %}
 
 {% block title %}Уведомления — Hushly{% endblock %}
 
@@ -25,13 +26,21 @@
   <nav aria-label="Фильтр уведомлений" class="n-tabs">
     <a href="/notifications?filter=all" class="n-tab" {% if active_filter == 'all' %}aria-current="page"{% endif %}>
       <span>Все</span>
-      <span class="tabular-nums text-xs text-[var(--ink-muted)]">{{ notif_list|length }}</span>
+      <span class="tabular-nums text-xs text-[var(--ink-muted)]">{{ all_count }}</span>
     </a>
     <a href="/notifications?filter=unread" class="n-tab" {% if active_filter == 'unread' %}aria-current="page"{% endif %}>
       <span>Непрочитанные</span>
       <span class="tabular-nums text-xs text-[var(--ink-muted)]">{{ unread_count }}</span>
     </a>
   </nav>
+
+  {% if unread_count > 0 %}
+    <form method="post" action="/notifications/read-all" class="-my-3 self-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+      <input type="hidden" name="filter" value="{{ active_filter }}">
+      <button type="submit" class="n-btn n-btn-ghost n-btn-sm">Отметить все прочитанными</button>
+    </form>
+  {% endif %}
 
   <section aria-labelledby="notifications-feed-heading">
     <h2 id="notifications-feed-heading" class="visually-hidden">Лента уведомлений</h2>
@@ -45,17 +54,15 @@
                 {{ badge(n.type_label if n.type_label else 'Событие', variant='peach' if not n.read_at else 'neutral') }}
                 <span class="tabular-nums text-xs text-[var(--ink-muted)]">{{ n.created_at if n.created_at else '' }}</span>
               </div>
-              <p class="text-sm text-[var(--ink)]">{{ n.message }}</p>
+              <p class="break-words text-sm text-[var(--ink)]">{{ n.message }}</p>
+              {% if n.url %}
+                <a href="{{ n.url }}" class="self-start text-sm font-medium">Открыть</a>
+              {% endif %}
             </div>
             {% if not n.read_at %}
-              <form
-                method="post"
-                action="/notifications/{{ n.id }}/read"
-                hx-post="/notifications/{{ n.id }}/read"
-                hx-target="#notification-{{ n.id }}"
-                hx-swap="outerHTML"
-              >
+              <form method="post" action="/notifications/{{ n.id }}/read" class="shrink-0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                <input type="hidden" name="filter" value="{{ active_filter }}">
                 <button type="submit" class="n-btn n-btn-secondary n-btn-sm">Прочитано</button>
               </form>
             {% endif %}

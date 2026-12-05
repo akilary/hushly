@@ -12,6 +12,18 @@ ALLOWED_URL_PARAMETERS = {"sslmode", "sslrootcert", "connect_timeout", "applicat
 SECURE_SSL_MODES = {"require", "verify-ca", "verify-full"}
 PLACEHOLDER_KEY_PARTS = ("replace", "change-me", "changeme", "your-secret", "example")
 REQUIRED = {"SECRET_KEY": "SECRET_KEY", "SQLALCHEMY_DATABASE_URI": "DATABASE_URL"}
+# Проверяются при запуске worker: ошибка настройки почты не должна останавливать веб-приложение
+MAIL_VARIABLES = (
+    "MAIL_TRANSPORT",
+    "MAIL_FROM",
+    "MAIL_OUTBOX_DIR",
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_SECURITY",
+    "SMTP_USERNAME",
+    "SMTP_PASSWORD",
+    "APP_BASE_URL",
+)
 
 
 class ConfigError(RuntimeError):
@@ -102,7 +114,8 @@ def _from_environment() -> dict:
         _check_working_database(database_url)
     # Включается при развертывании по HTTPS; локально по HTTP cookie иначе не отправится
     secure_cookies = _read_flag("SESSION_COOKIE_SECURE")
-    return {
+    mail = {name: os.environ.get(name, "").strip() for name in MAIL_VARIABLES}
+    return mail | {
         "SECRET_KEY": secret_key,
         "SQLALCHEMY_DATABASE_URI": database_url,
         "SESSION_COOKIE_SECURE": secure_cookies,
