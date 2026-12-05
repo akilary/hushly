@@ -1,9 +1,11 @@
 from flask import Flask
 
-from app.routes import auth, health
+from app.routes import auth, draw, groups, health
 
 
 def register_blueprints(app: Flask) -> None:
     """Единственное место регистрации Blueprint."""
     app.register_blueprint(health.bp)
     auth.register_auth(app)
+    groups.register_groups(app)
+    app.register_blueprint(draw.bp)

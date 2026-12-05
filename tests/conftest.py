@@ -1,10 +1,17 @@
 import os
+import uuid
+from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from dotenv import dotenv_values
+from flask_migrate import upgrade
+from sqlalchemy import text
 
 from app import create_app
 from app.config import ENV_FILE
+from app.extensions import db
+from app.models import Group, Membership, User, utc_now
 from tests.db_safety import find_test_database_problem
 
 MIGRATIONS = str(ENV_FILE.parent / "migrations")
@@ -48,3 +55,39 @@ def test_database_url(request) -> str:
     if problem:
         pytest.fail(problem, pytrace=False)
     return url
+
+
+def clear_tables() -> None:
+    tables = ", ".join(table.name for table in db.metadata.sorted_tables)
+    db.session.execute(text(f"TRUNCATE {tables}"))
+    db.session.commit()
+
+
+@pytest.fixture
+def pg_app(test_database_url):
+    # Данные коммитятся по-настоящему (транзакции и блокировки проверяются между соединениями),
+    # поэтому таблицы очищаются до и после теста. lock_timeout не дает зависшему тесту ждать вечно.
+    config = make_test_config(test_database_url) | {
+        "SQLALCHEMY_ENGINE_OPTIONS": {"connect_args": {"connect_timeout": 5, "options": "-c lock_timeout=10s"}}
+    }
+    app = create_app(config)
+    with app.app_context():
+        upgrade(directory=MIGRATIONS)
+        clear_tables()
+    yield app
+    with app.app_context():
+        clear_tables()
+        db.engine.dispose()
+
+
+def add_group(names: list[str]) -> SimpleNamespace:
+    """Создает группу, где первый участник — организатор; нужен контекст приложения"""
+    group = Group(name="Отдел", budget=Decimal("5000"), draw_at=utc_now(), exchange_at=utc_now())
+    users = [User(email=f"{uuid.uuid4().hex}@example.test", password_hash="hash", display_name=name) for name in names]
+    members = [
+        Membership(group=group, user=user, role="organizer" if index == 0 else "member")
+        for index, user in enumerate(users)
+    ]
+    db.session.add_all(members)
+    db.session.commit()
+    return SimpleNamespace(id=group.id, members=[member.id for member in members], users=[user.id for user in users])
