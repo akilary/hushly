@@ -30,8 +30,9 @@ def test_extensions_and_health_blueprint_are_registered(app):
     assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
 
 
-def test_login_view_is_not_set_before_auth_blueprint(app):
-    assert app.login_manager.login_view is None
+def test_auth_blueprint_is_registered(app):
+    assert {"auth.register", "auth.login", "auth.logout", "auth.profile"} <= set(app.view_functions)
+    assert app.login_manager.login_view == "auth.login"
 
 
 def test_templates_see_anonymous_user_and_csrf_token(app):

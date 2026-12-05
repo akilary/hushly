@@ -9,20 +9,16 @@ from flask.testing import FlaskClient
 from sqlalchemy import event
 from werkzeug.test import TestResponse
 
-from app.extensions import db, login_manager
+from app.extensions import db
 from app.models import User
-from app.routes.auth import LOGIN_ERROR_TEXT, register_auth
+from app.routes.auth import LOGIN_ERROR_TEXT
 
 CSRF_META_RE = re.compile(r'<meta name="csrf-token" content="([^"]+)">')
 
 
 @pytest.fixture
-def auth_app(app: Flask, monkeypatch: pytest.MonkeyPatch) -> Iterator[Flask]:
-    """Подключает Blueprint авторизации к тестовому приложению с изолированной БД"""
-    # Восстанавливаем глобальное состояние login_manager, чтобы не ломать порядок тестов S0-A
-    monkeypatch.setattr(login_manager, "login_view", None)
-    monkeypatch.setattr(login_manager, "unauthorized_callback", None)
-    register_auth(app)
+def auth_app(app: Flask) -> Iterator[Flask]:
+    """Создаёт таблицы в изолированной БД тестового приложения"""
     with app.app_context():
         event.listen(db.engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
         db.create_all()
