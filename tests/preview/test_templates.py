@@ -11,7 +11,6 @@ if str(ROOT_DIR) not in sys.path:
 
 from tests.preview.app import PREVIEW_CSRF_TOKEN, create_preview_app  # noqa: E402
 
-
 ROUTES = [
     "/",
     "/login",
@@ -30,22 +29,26 @@ ROUTES = [
 
 
 class PreviewTemplatesTest(unittest.TestCase):
+    """Проверяет рендер экранов, ссылки, статику и HTMX-контракт в preview"""
+
     @classmethod
     def setUpClass(cls) -> None:
+        """Создаёт клиент предпросмотра один раз для набора тестов"""
         cls.app = create_preview_app()
         cls.client = cls.app.test_client()
 
     def test_no_temporary_preview_templates_remain(self) -> None:
+        """Проверяет отсутствие временной папки preview-шаблонов"""
         self.assertFalse((ROOT_DIR / "tests" / "preview" / "templates").exists())
 
     def test_all_screens_render_200_with_k5_and_semantics(self) -> None:
+        """Проверяет рендер всех экранов 200, контракт K5 и семантику разметки"""
         for route in ROUTES:
             with self.subTest(route=route):
                 resp = self.client.get(route)
                 self.assertEqual(resp.status_code, 200)
                 html = resp.get_data(as_text=True)
 
-                # Contract K5: CSRF meta, local static assets, zero external CDNs
                 self.assertIn(f'<meta name="csrf-token" content="{PREVIEW_CSRF_TOKEN}">', html)
                 self.assertIn("/static/css/app.css", html)
                 self.assertIn("/static/vendor/htmx.min.js", html)
@@ -58,7 +61,6 @@ class PreviewTemplatesTest(unittest.TestCase):
                 self.assertNotIn("jsdelivr.net", html)
                 self.assertNotIn("fonts.googleapis.com", html)
 
-                # Accessibility & document structure (Light + Dark color-scheme)
                 self.assertIn('<html lang="ru">', html)
                 self.assertIn('<meta name="color-scheme" content="light dark">', html)
                 self.assertIn("<header", html)
@@ -67,17 +69,16 @@ class PreviewTemplatesTest(unittest.TestCase):
                 self.assertIn("<footer", html)
                 self.assertEqual(len(re.findall(r"<h1\b", html)), 1)
 
-                # Zero inline event handlers & zero technical UI-kit remnants
                 self.assertNotRegex(html, r"\sonclick=")
                 self.assertNotIn("Обзор и UI-кит", html)
                 self.assertNotIn("Тест HTMX 422", html)
 
     def test_no_empty_or_broken_links_across_all_screens(self) -> None:
+        """Проверяет отсутствие пустых и битых ссылок и форм на всех экранах"""
         for route in ROUTES:
             with self.subTest(route=route):
                 html = self.client.get(route).get_data(as_text=True)
 
-                # No empty or '#' placeholder hrefs or form actions
                 hrefs = re.findall(r'<a[^>]+href="([^"]*)"', html)
                 actions = re.findall(r'<form[^>]+action="([^"]*)"', html)
                 for href in hrefs:
@@ -95,14 +96,15 @@ class PreviewTemplatesTest(unittest.TestCase):
                     self.assertNotEqual(action.strip(), "#", f"Placeholder '#' form action on {route}")
 
     def test_local_assets_exist_and_serve_200(self) -> None:
+        """Проверяет доступность локальных файлов статики"""
         for asset in (
-            "/static/css/app.css",
-            "/static/js/app.js",
-            "/static/vendor/htmx.min.js",
-            "/static/vendor/flatpickr/flatpickr.min.js",
-            "/static/vendor/flatpickr/ru.js",
-            "/static/vendor/flatpickr/flatpickr.min.css",
-            "/static/images/hushly-mark.svg",
+                "/static/css/app.css",
+                "/static/js/app.js",
+                "/static/vendor/htmx.min.js",
+                "/static/vendor/flatpickr/flatpickr.min.js",
+                "/static/vendor/flatpickr/ru.js",
+                "/static/vendor/flatpickr/flatpickr.min.css",
+                "/static/images/hushly-mark.svg",
         ):
             with self.subTest(asset=asset):
                 with self.client.get(asset) as resp:
@@ -110,6 +112,7 @@ class PreviewTemplatesTest(unittest.TestCase):
                     self.assertGreater(len(resp.data), 100)
 
     def test_htmx_csrf_and_error_status_contract(self) -> None:
+        """Проверяет тестовый эндпоинт HTMX для CSRF и статусов 401, 409, 422"""
         resp_missing = self.client.post("/preview/htmx-check", data={"mode": "422"})
         self.assertEqual(resp_missing.status_code, 422)
         self.assertIn("CSRF", resp_missing.get_data(as_text=True))
@@ -137,6 +140,7 @@ class PreviewTemplatesTest(unittest.TestCase):
         self.assertEqual(resp_401.headers.get("HX-Redirect"), "/login")
 
     def test_production_features_and_empty_states(self) -> None:
+        """Проверяет наличие ключевых UI-виджетов и пустых состояний на экранах"""
         landing_html = self.client.get("/").get_data(as_text=True)
         self.assertIn("Как проходит обмен", landing_html)
         self.assertIn("Конфиденциальность на уровне сервера", landing_html)

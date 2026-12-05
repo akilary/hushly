@@ -91,13 +91,10 @@
   --noise: 0;
 }
 
-/* ==========================================================================
-   Notion Light & Dark Design Tokens (VoltAgent/awesome-design-md/notion)
-   ========================================================================== */
+/* Theme tokens */
 :root {
   color-scheme: light dark;
 
-  /* Raw Light palette */
   --n-canvas-light: #ffffff;
   --n-surface-light: #f6f5f4;
   --n-surface-soft-light: #fafaf9;
@@ -123,7 +120,6 @@
   --n-input-placeholder-light: #76736d;
   --n-input-ring-light: rgba(86, 69, 212, 0.18);
 
-  /* Raw Dark palette */
   --n-canvas-dark: #191919;
   --n-surface-dark: #202020;
   --n-surface-soft-dark: #252524;
@@ -149,7 +145,6 @@
   --n-input-placeholder-dark: #9f9d97;
   --n-input-ring-dark: rgba(136, 123, 242, 0.28);
 
-  /* Notion database property tags & avatar tile tints (Light) */
   --tag-neutral-bg-light: #f0eeec;
   --tag-neutral-fg-light: #37352f;
   --tag-mint-bg-light: #d9f3e1;
@@ -167,7 +162,6 @@
   --tag-teal-bg-light: #d8f2f0;
   --tag-teal-fg-light: #125855;
 
-  /* Notion database property tags & avatar tile tints (Dark) */
   --tag-neutral-bg-dark: #2e2e2b;
   --tag-neutral-fg-dark: #d5d4d0;
   --tag-mint-bg-dark: #1d3527;
@@ -192,7 +186,6 @@
   --skeleton-base-dark: #282826;
   --skeleton-shine-dark: #343430;
 
-  /* Semantic tokens: Light defaults */
   --bg-canvas: var(--n-canvas-light);
   --bg-surface: var(--n-surface-light);
   --bg-surface-soft: var(--n-surface-soft-light);
@@ -389,7 +382,6 @@
   }
 }
 
-/* Non-color branching for theme toggle icon */
 .theme-show-in-dark { display: none; }
 .theme-show-in-light { display: inline-flex; }
 
@@ -553,9 +545,6 @@ body::-webkit-scrollbar,
 }
 
 @layer components {
-  /* ========================================================================
-     Workspace Shell: Collapsible Desktop Sidebar + Mobile Bottom Bar
-     ======================================================================== */
   .n-workspace {
     display: flex;
     min-block-size: 100dvh;
@@ -646,7 +635,6 @@ body::-webkit-scrollbar,
     max-inline-size: 29rem;
   }
 
-  /* Mobile Bottom Navigation Bar (< 1024px) */
   .n-bottom-nav {
     position: fixed;
     inset-block-end: 0;
@@ -734,7 +722,6 @@ body::-webkit-scrollbar,
     }
   }
 
-  /* Public Landing Page Shell */
   .n-landing-header {
     position: sticky;
     inset-block-start: 0;
@@ -756,9 +743,6 @@ body::-webkit-scrollbar,
     }
   }
 
-  /* ========================================================================
-     Delicate Winter Snowfall Accent
-     ======================================================================== */
   .n-snow-zone {
     position: relative;
     overflow: hidden;
@@ -802,7 +786,6 @@ body::-webkit-scrollbar,
     }
   }
 
-  /* Sidebar navigation items */
   .n-side-section {
     padding: 0.875rem 0.625rem 0.3rem;
     color: var(--ink-muted);
@@ -849,7 +832,6 @@ body::-webkit-scrollbar,
     border: 1px solid var(--border-hairline);
   }
 
-  /* Underline segmented tabs */
   .n-tabs {
     display: flex;
     flex-wrap: nowrap;
@@ -883,9 +865,6 @@ body::-webkit-scrollbar,
     font-weight: 600;
   }
 
-  /* ========================================================================
-     Surfaces: Cards, Callouts, Property Rows, Hairline Metrics
-     ======================================================================== */
   .n-card {
     background-color: var(--bg-canvas);
     border: 1px solid var(--border-hairline);
@@ -953,7 +932,6 @@ body::-webkit-scrollbar,
     overflow-wrap: break-word;
   }
 
-  /* Hairline metric strip */
   .n-metric-strip {
     display: grid;
     grid-template-columns: repeat(1, minmax(0, 1fr));
@@ -1002,9 +980,6 @@ body::-webkit-scrollbar,
     .n-metric-strip-4 .n-metric-cell:last-child { border-inline-end: 0; }
   }
 
-  /* ========================================================================
-     Buttons (wrapping-safe, never overflows borders!)
-     ======================================================================== */
   .n-btn {
     display: inline-flex;
     align-items: center;
@@ -1117,7 +1092,6 @@ body::-webkit-scrollbar,
     color: var(--error-fg);
   }
 
-  /* Tags & Alerts */
   .n-tag {
     display: inline-flex;
     align-items: center;
@@ -1160,9 +1134,6 @@ body::-webkit-scrollbar,
   .n-alert-warning { background-color: var(--tag-peach-bg); color: var(--tag-peach-fg); border-color: transparent; }
   .n-alert-error { background-color: var(--error-bg); color: var(--error-fg); border-color: var(--error-border); }
 
-  /* ========================================================================
-     Forms, Bounded Textareas, Character Counters, Presets & Password Meter
-     ======================================================================== */
   .n-field {
     display: flex;
     flex-direction: column;
@@ -1210,7 +1181,6 @@ body::-webkit-scrollbar,
     transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
   }
 
-  /* Fixed-height textareas (scroll only, no manual resize handle) */
   .n-textarea {
     block-size: 6.75rem;
     min-block-size: 6.75rem;
@@ -1264,7 +1234,6 @@ body::-webkit-scrollbar,
     pointer-events: none;
   }
 
-  /* Numeric Budget Stepper + Quick Preset Chips */
   .n-stepper {
     display: flex;
     align-items: stretch;
@@ -1378,7 +1347,6 @@ body::-webkit-scrollbar,
     font-weight: 600;
   }
 
-  /* Password Strength Meter */
   .n-pw-bars {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1456,7 +1424,6 @@ body::-webkit-scrollbar,
     cursor: pointer;
   }
 
-  /* Cohesive Vector Avatar Tiles */
   .n-tone-mint { background-color: var(--tag-mint-bg); color: var(--tag-mint-fg); }
   .n-tone-peach { background-color: var(--tag-peach-bg); color: var(--tag-peach-fg); }
   .n-tone-sky { background-color: var(--tag-sky-bg); color: var(--tag-sky-fg); }
@@ -1504,7 +1471,6 @@ body::-webkit-scrollbar,
     color: var(--ink-secondary);
   }
 
-  /* Progress meter */
   .n-progress {
     inline-size: 100%;
     block-size: 0.5rem;
@@ -1522,7 +1488,6 @@ body::-webkit-scrollbar,
   .n-progress-mint::-webkit-progress-value { background-color: #1aae39; }
   .n-progress-mint::-moz-progress-bar { background-color: #1aae39; }
 
-  /* Editorial Empty State */
   .n-empty {
     display: flex;
     flex-direction: column;
@@ -1546,7 +1511,6 @@ body::-webkit-scrollbar,
     color: var(--ink-secondary);
   }
 
-  /* Tables */
   .n-table-wrap {
     inline-size: 100%;
     overflow-x: auto;
@@ -1580,9 +1544,6 @@ body::-webkit-scrollbar,
 
   .n-table tbody tr:last-child td { border-block-end: 0; }
 
-  /* ========================================================================
-     Toast Notifications (bottom-right, above mobile bottom bar)
-     ======================================================================== */
   .n-toast-stack {
     position: fixed;
     inset-inline-end: 1rem;
@@ -1658,9 +1619,6 @@ body::-webkit-scrollbar,
     }
   }
 
-  /* ========================================================================
-     HTMX Skeleton Loaders & Button Micro-Spinner
-     ======================================================================== */
   .n-skeleton {
     display: block;
     border-radius: var(--radius-sm);
@@ -1708,9 +1666,6 @@ body::-webkit-scrollbar,
   .htmx-request .htmx-indicator,
   .htmx-request.htmx-indicator { display: inline-flex; }
 
-  /* ========================================================================
-     Native <dialog> Drawer & Modals
-     ======================================================================== */
   .n-drawer {
     --drawer-width: min(17.5rem, 84dvw, 100dvw - 24px);
     --drawer-backdrop: 0;
@@ -1812,7 +1767,6 @@ body::-webkit-scrollbar,
     padding: 1.5rem;
   }
 
-  /* 3-state theme selector */
   .n-theme-segmented {
     display: inline-grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1852,9 +1806,7 @@ body::-webkit-scrollbar,
   }
 }
 
-/* ==========================================================================
-   Flatpickr Notion Light & Dark Adaptive Theme (Compact Grid + Time Bar)
-   ========================================================================== */
+/* Flatpickr adaptive overrides */
 .flatpickr-calendar {
   width: 292px !important;
   background-color: var(--bg-canvas) !important;

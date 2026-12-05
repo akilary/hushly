@@ -54,7 +54,6 @@
   </header>
 
   <main id="main-content" tabindex="-1" class="n-page-enter flex-1">
-    {# 1. Hero section with delicate snowfall band #}
     <section class="n-snow-zone border-b border-[var(--border-hairline)] py-14 sm:py-20" aria-labelledby="landing-hero-heading">
       <div class="n-snow-layer" aria-hidden="true">
         <span class="n-flake" style="--x:8%;--size:4px;--dur:9.2s;--delay:0s;--drift:12px;--fall:220px;--alpha:0.48;"></span>
@@ -86,18 +85,14 @@
             </div>
           </div>
 
-          {# Minimalist Notion-style editorial winter line-art SVG (adaptive to Light & Dark themes) #}
           <figure class="mx-auto w-full max-w-[360px] lg:col-span-5 lg:max-w-none" aria-hidden="true">
             <svg viewBox="0 0 380 280" fill="none" xmlns="http://www.w3.org/2000/svg" class="block h-auto w-full">
-              {# Soft Notion-style pastel/dark backdrop washes #}
               <ellipse cx="204" cy="148" rx="126" ry="96" fill="var(--tag-sky-bg)" opacity="0.65" />
               <circle cx="294" cy="86" r="46" fill="var(--tag-lavender-bg)" opacity="0.72" />
               <circle cx="96" cy="196" r="40" fill="var(--tag-mint-bg)" opacity="0.75" />
 
-              {# Editorial baseline #}
               <line x1="42" y1="234" x2="338" y2="234" stroke="var(--border-strong)" stroke-width="1.5" stroke-linecap="round" />
 
-              {# Delicate evergreen pine sprig (left) #}
               <g stroke="var(--ink)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M96 234 C94 208 86 184 74 156" />
                 <path d="M88 208 L64 196" />
@@ -110,37 +105,29 @@
               <circle cx="108" cy="192" r="3.5" fill="var(--tag-rose-fg)" />
               <circle cx="62" cy="175" r="3" fill="var(--tag-peach-fg)" />
 
-              {# Main wrapped gift box (center) #}
               <g stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                {# Box body #}
                 <rect x="122" y="138" width="128" height="96" rx="10" fill="var(--bg-canvas)" />
-                {# Soft vertical ribbon fill #}
                 <rect x="174" y="138" width="24" height="96" fill="var(--tag-peach-bg)" stroke="none" />
                 <line x1="174" y1="138" x2="174" y2="234" />
                 <line x1="198" y1="138" x2="198" y2="234" />
-                {# Box lid #}
                 <rect x="114" y="114" width="144" height="26" rx="7" fill="var(--bg-surface)" />
                 <rect x="174" y="114" width="24" height="26" fill="var(--tag-peach-bg)" stroke="none" />
                 <line x1="174" y1="114" x2="174" y2="140" />
                 <line x1="198" y1="114" x2="198" y2="140" />
-                {# Ribbon bow loops #}
                 <path d="M186 114 C172 90 144 88 144 103 C144 114 168 114 186 114 Z" fill="var(--tag-peach-bg)" />
                 <path d="M186 114 C200 90 228 88 228 103 C228 114 204 114 186 114 Z" fill="var(--tag-peach-bg)" />
                 <circle cx="186" cy="113" r="5" fill="var(--bg-canvas)" />
               </g>
 
-              {# Floating sealed anonymous envelope (top-right, represents hidden pairs & chat) #}
               <g transform="translate(238 48) rotate(7)">
                 <rect x="0" y="0" width="96" height="64" rx="8" fill="var(--bg-canvas)" stroke="var(--ink)" stroke-width="1.75" />
                 <path d="M4 6 L48 38 L92 6" stroke="var(--ink)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" fill="none" />
                 <path d="M4 58 L34 33" stroke="var(--border-strong)" stroke-width="1.35" stroke-linecap="round" />
                 <path d="M92 58 L62 33" stroke="var(--border-strong)" stroke-width="1.35" stroke-linecap="round" />
-                {# Minimalist accent wax seal #}
                 <circle cx="48" cy="36" r="10.5" fill="var(--accent-primary)" />
                 <path d="M44.5 36.2 L47 38.7 L51.8 33.6" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" />
               </g>
 
-              {# Minimalist wishlist card leaning on the right #}
               <g transform="translate(268 164)">
                 <rect x="0" y="0" width="56" height="70" rx="8" fill="var(--bg-canvas)" stroke="var(--ink)" stroke-width="1.65" />
                 <circle cx="14" cy="20" r="3" fill="var(--tag-mint-fg)" />
@@ -151,7 +138,6 @@
                 <line x1="23" y1="50" x2="43" y2="50" stroke="var(--ink-muted)" stroke-width="1.6" stroke-linecap="round" />
               </g>
 
-              {# Delicate geometric winter stars & snow dots #}
               <g stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round">
                 <path d="M104 68 V82 M97 75 H111" />
                 <path d="M198 44 V54 M193 49 H203" />
@@ -165,7 +151,6 @@
           </figure>
         </div>
 
-        {# Clean structural lifecycle blueprint (zero fake names or mock counts) #}
         <div class="n-card-surface p-5 sm:p-6" aria-label="Этапы жизненного цикла обмена">
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div class="flex flex-col gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
@@ -208,7 +193,6 @@
       </div>
     </section>
 
-    {# 2. How it works #}
     <section id="how-it-works" class="border-b border-[var(--border-hairline)] py-14 sm:py-20" aria-labelledby="how-heading">
       <div class="n-landing-shell flex flex-col gap-8">
         <div class="flex max-w-2xl flex-col gap-2">
@@ -270,7 +254,6 @@
       </div>
     </section>
 
-    {# 3. Why Hushly #}
     <section id="why-hushly" class="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] py-14 sm:py-20" aria-labelledby="why-heading">
       <div class="n-landing-shell flex flex-col gap-8">
         <div class="flex max-w-2xl flex-col gap-2">
@@ -324,7 +307,6 @@
       </div>
     </section>
 
-    {# 4. Calm closing CTA #}
     <section class="py-14 sm:py-16" aria-labelledby="cta-heading">
       <div class="n-landing-shell">
         <div class="n-card-surface flex flex-col gap-5 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-9">

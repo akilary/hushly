@@ -1,9 +1,23 @@
 (() => {
   "use strict";
 
-  // ---------------------------------------------------------------------------
-  // 1. Polite live-region announcer + lightweight Toast notifications
-  // ---------------------------------------------------------------------------
+  const readStorage = (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+
+  const writeStorage = (key, value) => {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch {
+      return;
+    }
+  };
+
   const getAnnouncer = () => {
     let el = document.getElementById("hush-live-announcer");
     if (!el) {
@@ -48,7 +62,6 @@
       document.body.append(stack);
     }
 
-    // Keep at most 3 visible toasts
     while (stack.children.length >= 3) {
       stack.firstElementChild.remove();
     }
@@ -91,19 +104,12 @@
     setTimeout(() => dismissToast(toast), durationMs);
   };
 
-  // ---------------------------------------------------------------------------
-  // 2. Light / Dark / System Theme Engine
-  // ---------------------------------------------------------------------------
   const THEME_KEY = "hushly-color-scheme";
   const darkMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
   const getStoredScheme = () => {
-    try {
-      const v = localStorage.getItem(THEME_KEY);
-      return v === "light" || v === "dark" ? v : null;
-    } catch {
-      return null;
-    }
+    const v = readStorage(THEME_KEY);
+    return v === "light" || v === "dark" ? v : null;
   };
 
   const getSystemScheme = () => (darkMedia && darkMedia.matches ? "dark" : "light");
@@ -134,12 +140,7 @@
 
   const setThemePreference = (mode) => {
     const nextStored = mode === "light" || mode === "dark" ? mode : null;
-    try {
-      if (nextStored) localStorage.setItem(THEME_KEY, nextStored);
-      else localStorage.removeItem(THEME_KEY);
-    } catch {
-      // Storage blocked
-    }
+    writeStorage(THEME_KEY, nextStored);
     applyTheme(nextStored);
   };
 
@@ -160,9 +161,6 @@
     if (event.key === THEME_KEY) applyTheme(getStoredScheme());
   });
 
-  // ---------------------------------------------------------------------------
-  // 3. Collapsible Desktop Sidebar (persisted in localStorage)
-  // ---------------------------------------------------------------------------
   const SIDEBAR_KEY = "hushly-sidebar-collapsed";
 
   const applySidebarState = (collapsed) => {
@@ -177,22 +175,13 @@
   };
 
   const toggleSidebar = () => {
-    const currentlyCollapsed =
-      document.documentElement.getAttribute("data-sidebar-collapsed") === "true";
-    const nextCollapsed = !currentlyCollapsed;
-    try {
-      if (nextCollapsed) localStorage.setItem(SIDEBAR_KEY, "1");
-      else localStorage.removeItem(SIDEBAR_KEY);
-    } catch {
-      // Ignore storage error
-    }
+    const nextCollapsed =
+      document.documentElement.getAttribute("data-sidebar-collapsed") !== "true";
+    writeStorage(SIDEBAR_KEY, nextCollapsed ? "1" : null);
     applySidebarState(nextCollapsed);
     announce(nextCollapsed ? "Боковая панель свернута." : "Боковая панель развернута.");
   };
 
-  // ---------------------------------------------------------------------------
-  // 4. HTMX CSRF header injection & 401/409/422 handling (Contract K5)
-  // ---------------------------------------------------------------------------
   const getCsrfToken = () => {
     const meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute("content") || "" : "";
@@ -207,6 +196,7 @@
   });
 
   document.addEventListener("htmx:beforeSwap", (event) => {
+    // По умолчанию HTMX не вставляет ответы 4xx, но формы возвращают фрагменты с 409/422
     const status = event.detail.xhr ? event.detail.xhr.status : 0;
     if (status === 409 || status === 422) {
       event.detail.shouldSwap = true;
@@ -228,9 +218,6 @@
     announce("Не удалось выполнить запрос. Повторите попытку позже.");
   });
 
-  // ---------------------------------------------------------------------------
-  // 5. Flatpickr Date/Time Picker (Static Month Header — crisp on Light & Dark)
-  // ---------------------------------------------------------------------------
   const initDatepickers = (root = document) => {
     if (typeof window.flatpickr !== "function") return;
     const ruLocale =
@@ -251,6 +238,7 @@
         altInputClass: "n-input n-date-input",
         disableMobile: true,
         allowInput: false,
+        // Стандартный расчёт Flatpickr игнорирует padding/border календаря, поэтому берём реальный offsetHeight
         position: (instance, customEl) => {
           const target = customEl || instance._positionElement;
           const cal = instance.calendarContainer;
@@ -313,9 +301,6 @@
     });
   };
 
-  // ---------------------------------------------------------------------------
-  // 6. Numeric Budget Stepper + Quick KZT Presets
-  // ---------------------------------------------------------------------------
   const initSteppers = (root = document) => {
     root.querySelectorAll("[data-stepper]").forEach((wrap) => {
       if (wrap.dataset.stepperReady === "true") return;
@@ -389,9 +374,6 @@
     });
   };
 
-  // ---------------------------------------------------------------------------
-  // 7. Live Character Counters on Textareas
-  // ---------------------------------------------------------------------------
   const initCharCounters = (root = document) => {
     root.querySelectorAll("[data-char-count]").forEach((badge) => {
       const targetId = badge.getAttribute("data-char-count");
@@ -418,9 +400,6 @@
     });
   };
 
-  // ---------------------------------------------------------------------------
-  // 8. Calm Password Strength Indicator (Registration)
-  // ---------------------------------------------------------------------------
   const initPasswordStrength = (root = document) => {
     root.querySelectorAll("[data-password-strength]").forEach((meter) => {
       if (meter.dataset.strengthBound === "true") return;
@@ -468,9 +447,6 @@
     });
   };
 
-  // ---------------------------------------------------------------------------
-  // 9. Accessible form validation sync (:user-invalid + ARIA + fallback)
-  // ---------------------------------------------------------------------------
   const supportsUserInvalid = typeof CSS !== "undefined" && CSS.supports("selector(:user-invalid)");
   const dirtyMap = new WeakMap();
   const flaggedByScript = new WeakSet();
@@ -598,9 +574,6 @@
     });
   }, true);
 
-  // ---------------------------------------------------------------------------
-  // 10. Native <dialog> mobile navigation drawer
-  // ---------------------------------------------------------------------------
   const initMobileDrawer = () => {
     const drawer = document.getElementById("mobile-nav-dialog");
     const openBtn = document.getElementById("mobile-nav-open");
@@ -679,9 +652,6 @@
     });
   };
 
-  // ---------------------------------------------------------------------------
-  // 11. Delegated interactive controls
-  // ---------------------------------------------------------------------------
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-sidebar-toggle]")) {
       toggleSidebar();
@@ -787,7 +757,7 @@
   document.addEventListener("keydown", (event) => {
     const field = event.target.closest("[data-ime-submit]");
     if (!field) return;
-    if (event.isComposing || event.keyCode === 229) return;
+    if (event.isComposing || event.keyCode === 229) return; // не отправляем форму во время ввода IME
     if (event.key === "Enter" && !event.shiftKey) {
       const form = field.closest("form");
       if (form && !field.disabled) {
@@ -808,9 +778,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(getStoredScheme());
-    let collapsed = false;
-    try { collapsed = localStorage.getItem(SIDEBAR_KEY) === "1"; } catch {}
-    applySidebarState(collapsed);
+    applySidebarState(readStorage(SIDEBAR_KEY) === "1");
     initAll(document);
     initMobileDrawer();
   });
