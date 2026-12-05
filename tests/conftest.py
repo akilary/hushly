@@ -80,6 +80,17 @@ def pg_app(test_database_url):
         db.engine.dispose()
 
 
+@pytest.fixture
+def connection(test_database_url):
+    app = create_app(make_test_config(test_database_url))
+    with app.app_context():
+        upgrade(directory=MIGRATIONS)
+        with db.engine.connect() as connection:
+            transaction = connection.begin()
+            yield connection
+            transaction.rollback()
+
+
 def add_group(names: list[str]) -> SimpleNamespace:
     """Создает группу, где первый участник — организатор; нужен контекст приложения"""
     group = Group(name="Отдел", budget=Decimal("5000"), draw_at=utc_now(), exchange_at=utc_now())

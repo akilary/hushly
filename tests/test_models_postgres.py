@@ -5,30 +5,16 @@ from decimal import Decimal
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from flask_migrate import upgrade
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
-from app import create_app
 from app.extensions import db
 from app.models import Assignment, Exclusion, Group, Invitation, Membership, Notification, User
-from tests.conftest import MIGRATIONS, make_test_config
 
 pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 12, 5, 12, tzinfo=UTC)
-
-
-@pytest.fixture
-def connection(test_database_url):
-    app = create_app(make_test_config(test_database_url))
-    with app.app_context():
-        upgrade(directory=MIGRATIONS)
-        with db.engine.connect() as connection:
-            transaction = connection.begin()
-            yield connection
-            transaction.rollback()
 
 
 def insert(connection, model, **values):
