@@ -39,9 +39,15 @@
     </div>
 
     <div class="flex shrink-0 flex-wrap items-center gap-2.5">
-      <a href="{{ group_urls.wishlist if group_urls is defined and group_urls.wishlist else '/wishlist' }}" class="n-btn n-btn-secondary">
-        Мой вишлист
-      </a>
+      {% if group_urls is defined and group_urls and group_urls.wishlist %}
+        <a href="{{ group_urls.wishlist }}" class="n-btn n-btn-secondary">
+          Мой вишлист
+        </a>
+      {% else %}
+        <button type="button" class="n-btn n-btn-secondary" disabled title="Вишлист появится на следующем этапе">
+          Мой вишлист
+        </button>
+      {% endif %}
       {% if role == 'organizer' %}
         <button
           type="button"

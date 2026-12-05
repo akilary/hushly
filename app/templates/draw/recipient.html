@@ -8,10 +8,10 @@
 {% set grp_id = grp.get('id') %}
 {% set grp_prefix = ('/groups/' ~ grp_id) if grp_id else '/groups/empty' %}
 {% set detail_href = group_urls.detail if group_urls is defined and group_urls and group_urls.detail else grp_prefix %}
-{% set wishlist_href = group_urls.wishlist if group_urls is defined and group_urls and group_urls.wishlist else ((grp_prefix ~ '/wishlist') if grp_id else '/wishlist') %}
-{% set chat_href = group_urls.chat if group_urls is defined and group_urls and group_urls.chat else ((grp_prefix ~ '/chats') if grp_id else '/chat') %}
-{% set purchased_href = purchased_action if purchased_action is defined and purchased_action else (grp_prefix ~ '/gift/purchased') %}
-{% set reveal_href = reveal_action if reveal_action is defined and reveal_action else (grp_prefix ~ '/reveal') %}
+{% set wishlist_href = group_urls.wishlist if group_urls is defined and group_urls and group_urls.wishlist else None %}
+{% set chat_href = chat_action if chat_action is defined and chat_action else (group_urls.chat if group_urls is defined and group_urls and group_urls.chat else None) %}
+{% set purchased_href = purchased_action if purchased_action is defined and purchased_action else None %}
+{% set reveal_href = reveal_action if reveal_action is defined and reveal_action else None %}
 {% set rec = recipient if recipient is defined and recipient else None %}
 {% set wl = wishlist if wishlist is defined and wishlist else {} %}
 {% set wl_items = wl.get('items', []) if wl else [] %}
@@ -52,9 +52,15 @@
               <p class="text-xs text-[var(--ink-muted)]">Вы дарите подарок</p>
               <h2 id="recipient-card-heading" class="text-xl font-semibold text-[var(--ink)]">{{ rec.display_name }}</h2>
             </div>
-            <a href="{{ chat_href }}" class="n-btn n-btn-secondary n-btn-sm">
-              {{ icon('chat', 15) }}<span>Написать анонимно</span>
-            </a>
+            {% if chat_href %}
+              <a href="{{ chat_href }}" class="n-btn n-btn-secondary n-btn-sm">
+                {{ icon('chat', 15) }}<span>Написать анонимно</span>
+              </a>
+            {% else %}
+              <button type="button" class="n-btn n-btn-secondary n-btn-sm" disabled title="Анонимный чат появится на следующем этапе">
+                {{ icon('chat', 15) }}<span>Написать анонимно</span>
+              </button>
+            {% endif %}
           </div>
 
           <dl class="n-props border-t-0">
@@ -107,13 +113,19 @@
           <p class="text-xs text-[var(--ink-muted)]">
             Отметка обновит только общий прогресс группы без раскрытия пары.
           </p>
-          <form method="post" action="{{ purchased_href }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-            <input type="hidden" name="desired_state" value="{{ 'false' if is_purchased else 'true' }}">
-            <button type="submit" class="n-btn {{ 'n-btn-secondary' if is_purchased else 'n-btn-primary' }} w-full">
-              {{ 'Подарок куплен ✓' if is_purchased else 'Отметить: подарок куплен' }}
+          {% if purchased_href %}
+            <form method="post" action="{{ purchased_href }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+              <input type="hidden" name="desired_state" value="{{ 'false' if is_purchased else 'true' }}">
+              <button type="submit" class="n-btn {{ 'n-btn-secondary' if is_purchased else 'n-btn-primary' }} w-full">
+                {{ 'Подарок куплен ✓' if is_purchased else 'Отметить: подарок куплен' }}
+              </button>
+            </form>
+          {% else %}
+            <button type="button" class="n-btn n-btn-primary w-full" disabled title="Отметка покупки появится на следующем этапе">
+              Отметить: подарок куплен
             </button>
-          </form>
+          {% endif %}
         </section>
 
         <section class="n-card-surface flex flex-col gap-3.5 p-6">
@@ -142,10 +154,10 @@
           title='Получатель ещё не назначен',
           description='Имя получателя, его размеры, ограничения и вишлист появятся здесь сразу после проведения жеребьёвки.',
           icon_name='gift',
-          primary_label='Заполнить мой вишлист',
-          primary_href=wishlist_href,
-          secondary_label='К обзору группы',
-          secondary_href=detail_href,
+          primary_label='Заполнить мой вишлист' if wishlist_href else 'К обзору группы',
+          primary_href=wishlist_href if wishlist_href else detail_href,
+          secondary_label='К обзору группы' if wishlist_href else None,
+          secondary_href=detail_href if wishlist_href else None,
           extra_class='flex-1 justify-center'
         ) }}
       </section>
@@ -174,6 +186,7 @@
   {% endif %}
 </div>
 
+{% if reveal_href %}
 {{ confirm_dialog(
   id='reveal-self-dialog',
   title='Раскрыть своё имя получателю?',
@@ -184,4 +197,5 @@
   confirm_variant='primary',
   csrf_value=csrf_token() if csrf_token is defined else ''
 ) }}
+{% endif %}
 {% endblock %}

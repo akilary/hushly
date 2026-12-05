@@ -266,7 +266,7 @@ def test_exclusions_fragment_k13_contract(app: Flask) -> None:
 
 
 def test_recipient_template_k13_links_from_group_id(app: Flask) -> None:
-    """Проверяет построение ссылок страницы получателя из group.id без group_urls"""
+    """Проверяет построение ссылок получателя из group.id и неактивность будущих разделов"""
     gid = "33333333-3333-3333-3333-333333333333"
     group = {"id": gid, "name": "Отдел", "budget": "5 000"}
 
@@ -279,9 +279,10 @@ def test_recipient_template_k13_links_from_group_id(app: Flask) -> None:
             budget="5 000",
         )
     assert f'href="/groups/{gid}"' in assigned_html
-    assert f'href="/groups/{gid}/chats"' in assigned_html
-    assert f'action="/groups/{gid}/gift/purchased"' in assigned_html
-    assert f'action="/groups/{gid}/reveal"' in assigned_html
+    assert f'href="/groups/{gid}/recipient"' in assigned_html
+    assert f'href="/groups/{gid}/chats"' not in assigned_html
+    assert f'action="/groups/{gid}/gift/purchased"' not in assigned_html
+    assert f'action="/groups/{gid}/reveal"' not in assigned_html
     assert "/groups/empty" not in assigned_html
     assert 'href="/chat"' not in assigned_html
 
@@ -294,5 +295,21 @@ def test_recipient_template_k13_links_from_group_id(app: Flask) -> None:
             budget="5 000",
         )
     assert f'href="/groups/{gid}"' in empty_html
-    assert f'href="/groups/{gid}/wishlist"' in empty_html
+    assert f'href="/groups/{gid}/wishlist"' not in empty_html
     assert "/groups/empty" not in empty_html
+
+    with app.test_request_context(f"/groups/{gid}/recipient"):
+        enabled_html = render_template(
+            "draw/recipient.html",
+            group=group,
+            recipient={"display_name": "Борис", "avatar_key": "pine"},
+            wishlist={"preferences": "Кофе", "unwanted_gifts": "", "items": []},
+            budget="5 000",
+            chat_action=f"/groups/{gid}/chats",
+            purchased_action=f"/groups/{gid}/gift/purchased",
+            reveal_action=f"/groups/{gid}/reveal",
+            can_reveal=True,
+        )
+    assert f'href="/groups/{gid}/chats"' in enabled_html
+    assert f'action="/groups/{gid}/gift/purchased"' in enabled_html
+    assert f'action="/groups/{gid}/reveal"' in enabled_html

@@ -59,10 +59,11 @@
         name='budget',
         label='Бюджет подарка (KZT)',
         value=f_budget,
-        hint='Положительное число в тенге (KZT). Шаг кнопок — 1 000 KZT.',
+        hint='Сумма от 0.01 до 9 999 999 999.99 KZT (до 2 знаков после запятой). Шаг кнопок — 1 000 KZT.',
         error=e_budget,
         required=True,
-        min_val=500,
+        min_val='0.01',
+        max_val='9999999999.99',
         step_val=1000
       ) }}
 

@@ -11,14 +11,14 @@ import pytest
 from flask import Blueprint, Flask, flash
 from flask.testing import FlaskClient
 from sqlalchemy import event, text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError
 from werkzeug.test import TestResponse
 
 from app.extensions import db
 from app.models import Group, Invitation, Membership, User, utc_now
 from app.routes.groups import register_groups
 from app.services import groups as group_service
-from app.services.groups import GroupConflictError
+from app.services.groups import GroupConflictError, GroupForbiddenError, InviteInvalidError
 
 CSRF_META_RE = re.compile(r'<meta name="csrf-token" content="([^"]+)">')
 JOIN_TOKEN_RE = re.compile(r"/join/([A-Za-z0-9_-]+)")
@@ -505,8 +505,8 @@ def test_leave_group_open_member_and_access_conflicts(groups_app: Flask) -> None
     assert member.post(f"/groups/{group_id}/leave", data={"csrf_token": member_csrf}).status_code == 409
 
 
-def test_populate_existing_refreshes_cached_group_under_lock(groups_app: Flask) -> None:
-    """Проверяет обновление кешированной в сессии группы через populate_existing=True"""
+def test_populate_existing_refreshes_cached_entities_under_lock(groups_app: Flask) -> None:
+    """Проверяет обновление кешированных Group, Invitation и Membership через populate_existing=True"""
     organizer = groups_app.test_client()
     member = groups_app.test_client()
     _register_user(organizer, name="Алиса", email="alice@example.test")
@@ -521,43 +521,78 @@ def test_populate_existing_refreshes_cached_group_under_lock(groups_app: Flask) 
         alice = db.session.execute(db.select(User).where(User.email == "alice@example.test")).scalar_one()
         boris = db.session.execute(db.select(User).where(User.email == "boris@example.test")).scalar_one()
 
-        cached = db.session.get(Group, group_id)
-        assert cached is not None and cached.status == "OPEN"
-
-        # Меняем статус напрямую в БД без инвалидации identity map, имитируя конкурентную транзакцию
-        with db.engine.begin() as conn:
-            conn.execute(
-                text("UPDATE groups SET status = 'DRAWN' WHERE id = :gid"),
-                {"gid": group_id.hex},
-            )
-
-        with pytest.raises(GroupConflictError):
-            group_service.create_invite(group_id, alice.id)
-
-        db.session.expire_all()
-        cached_again = db.session.get(Group, group_id)
-        assert cached_again is not None
-        with db.engine.begin() as conn:
-            conn.execute(text("UPDATE groups SET status = 'OPEN' WHERE id = :gid"), {"gid": group_id.hex})
-        db.session.expire_all()
-        assert db.session.get(Group, group_id).status == "OPEN"
+        cached_group = db.session.get(Group, group_id)
+        assert cached_group is not None and cached_group.status == "OPEN"
         with db.engine.begin() as conn:
             conn.execute(text("UPDATE groups SET status = 'DRAWN' WHERE id = :gid"), {"gid": group_id.hex})
 
+        with pytest.raises(GroupConflictError):
+            group_service.create_invite(group_id, alice.id)
+        with pytest.raises(GroupConflictError):
+            group_service.revoke_invite(group_id, alice.id)
         with pytest.raises(GroupConflictError):
             group_service.join_group_by_token(invite_token, boris.id)
         with pytest.raises(GroupConflictError):
             group_service.leave_group(group_id, boris.id)
 
+        with db.engine.begin() as conn:
+            conn.execute(text("UPDATE groups SET status = 'OPEN' WHERE id = :gid"), {"gid": group_id.hex})
+        db.session.expire_all()
 
-def test_write_services_rollback_on_db_error(groups_app: Flask, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Проверяет явный rollback транзакции при ошибке БД в сервисах записи"""
+        # Кешируем Invitation и отзываем её в обход identity map
+        cached_inv = db.session.execute(db.select(Invitation).where(Invitation.group_id == group_id)).scalar_one()
+        assert cached_inv.active is True
+        with db.engine.begin() as conn:
+            conn.execute(text("UPDATE invitations SET active = 0 WHERE id = :iid"), {"iid": cached_inv.id.hex})
+        with pytest.raises(InviteInvalidError):
+            group_service.join_group_by_token(invite_token, boris.id)
+
+        # Кешируем Membership и меняем роли в обход identity map
+        alice_mem = db.session.execute(
+            db.select(Membership).where(Membership.group_id == group_id, Membership.user_id == alice.id)
+        ).scalar_one()
+        boris_mem = db.session.execute(
+            db.select(Membership).where(Membership.group_id == group_id, Membership.user_id == boris.id)
+        ).scalar_one()
+        with db.engine.begin() as conn:
+            conn.execute(text("UPDATE memberships SET role = 'member' WHERE id = :mid"), {"mid": alice_mem.id.hex})
+            conn.execute(text("UPDATE memberships SET role = 'organizer' WHERE id = :mid"), {"mid": boris_mem.id.hex})
+
+        with pytest.raises(GroupForbiddenError):
+            group_service.create_invite(group_id, alice.id)
+        with pytest.raises(GroupForbiddenError):
+            group_service.revoke_invite(group_id, alice.id)
+        with pytest.raises(GroupConflictError):
+            group_service.leave_group(group_id, boris.id)
+
+
+def test_write_services_rollback_and_keep_session_usable_on_any_error(
+    groups_app: Flask,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Проверяет rollback при любых ошибках записи и работоспособность сессии после отката"""
     organizer = groups_app.test_client()
+    member = groups_app.test_client()
     _register_user(organizer, name="Алиса", email="alice@example.test")
+    _register_user(member, name="Борис", email="boris@example.test")
     group_id = _extract_group_id(_create_group(organizer))
+    _, invite_token = _issue_invite(organizer, group_id)
 
     with groups_app.app_context():
         alice = db.session.execute(db.select(User).where(User.email == "alice@example.test")).scalar_one()
+        boris = db.session.execute(db.select(User).where(User.email == "boris@example.test")).scalar_one()
+
+        with pytest.raises(IntegrityError):
+            group_service.create_group(
+                uuid.uuid4(),
+                name="Сиротская",
+                budget_raw="1000",
+                draw_at_raw="2026-12-20T18:00",
+                exchange_at_raw="2026-12-28T19:00",
+                auto_draw=False,
+            )
+        assert db.session.execute(db.select(Group).where(Group.name == "Сиротская")).scalar_one_or_none() is None
+
         rollback_calls = []
         original_rollback = db.session.rollback
 
@@ -566,14 +601,41 @@ def test_write_services_rollback_on_db_error(groups_app: Flask, monkeypatch: pyt
             original_rollback()
 
         def failing_commit() -> None:
-            raise OperationalError("COMMIT", {}, Exception("db failed"))
+            raise RuntimeError("unexpected failure")
 
         monkeypatch.setattr(db.session, "rollback", tracked_rollback)
         monkeypatch.setattr(db.session, "commit", failing_commit)
 
-        with pytest.raises(OperationalError):
-            group_service.create_invite(group_id, alice.id)
+        for action in (
+            lambda: group_service.create_group(
+                alice.id,
+                name="Не сохранённая",
+                budget_raw="1000",
+                draw_at_raw="2026-12-20T18:00",
+                exchange_at_raw="2026-12-28T19:00",
+                auto_draw=False,
+            ),
+            lambda: group_service.create_invite(group_id, alice.id),
+            lambda: group_service.revoke_invite(group_id, alice.id),
+            lambda: group_service.join_group_by_token(invite_token, boris.id),
+        ):
+            before = len(rollback_calls)
+            with pytest.raises(RuntimeError, match="unexpected failure"):
+                action()
+            assert len(rollback_calls) > before
+            assert db.session.execute(db.select(Group.status).where(Group.id == group_id)).scalar_one() == "OPEN"
+
+        monkeypatch.undo()
+        joined_id, joined = group_service.join_group_by_token(invite_token, boris.id)
+        assert joined_id == group_id and joined is True
+
+        rollback_calls.clear()
+        monkeypatch.setattr(db.session, "rollback", tracked_rollback)
+        monkeypatch.setattr(db.session, "commit", failing_commit)
+        with pytest.raises(RuntimeError, match="unexpected failure"):
+            group_service.leave_group(group_id, boris.id)
         assert len(rollback_calls) >= 1
+        assert db.session.execute(db.select(Group.status).where(Group.id == group_id)).scalar_one() == "OPEN"
 
 
 def test_detail_exclusions_htmx_loader_flash_and_draw_run_url(groups_app: Flask) -> None:
@@ -617,3 +679,25 @@ def test_detail_exclusions_htmx_loader_flash_and_draw_run_url(groups_app: Flask)
     assert "Жеребьёвка выполнена." in after_flash
     assert "Невозможно распределить пары." in after_flash
     assert f'action="/groups/{group_id}/draw"' in after_flash
+
+
+def test_unimplemented_links_are_inactive_and_budget_attrs_match_server(groups_app: Flask) -> None:
+    """Проверяет отсутствие активных ссылок на нереализованные разделы и лимиты бюджета в HTML"""
+    client = groups_app.test_client()
+    _register_user(client, name="Алиса", email="alice@example.test")
+    group_id = _extract_group_id(_create_group(client))
+
+    new_html = client.get("/groups/new").get_data(as_text=True)
+    assert 'min="0.01"' in new_html
+    assert 'max="9999999999.99"' in new_html
+    assert 'step="0.01"' in new_html
+    assert 'inputmode="decimal"' in new_html
+
+    for path in ("/groups", f"/groups/{group_id}", "/profile"):
+        html = client.get(path).get_data(as_text=True)
+        assert 'href="/"' not in html
+        assert 'href="/notifications"' not in html
+        assert 'action="/profile/delete"' not in html
+        assert f'href="/groups/{group_id}/wishlist"' not in html
+        assert f'href="/groups/{group_id}/chats"' not in html
+        assert f'href="/groups/{group_id}/progress"' not in html

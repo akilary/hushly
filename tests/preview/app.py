@@ -49,6 +49,8 @@ def create_preview_app() -> Flask:
             "current_user": PreviewUser(),
             "csrf_token": lambda: PREVIEW_CSRF_TOKEN,
             "unread_notifications_count": 0,
+            "home_url": "/",
+            "notifications_url": "/notifications",
             "group_urls": _preview_group_urls(),
         }
 
@@ -75,7 +77,7 @@ def create_preview_app() -> Flask:
     @preview_app.route("/profile", methods=["GET", "POST"])
     def profile() -> str:
         """Отдаёт экран профиля с пустыми значениями"""
-        return render_template("auth/profile.html", form=None, profile={})
+        return render_template("auth/profile.html", form=None, profile={}, delete_action="/profile/delete")
 
     @preview_app.post("/profile/delete")
     def profile_delete() -> Response:

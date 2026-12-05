@@ -28,15 +28,15 @@ class _Field:
     errors: list[str] = field(default_factory=list)
 
 
-def _group_urls(group_id: uuid.UUID) -> dict[str, str]:
-    """Собирает ссылки вложенных разделов группы"""
-    prefix = f"/groups/{group_id}"
+def _group_urls(group_id: uuid.UUID) -> dict[str, str | None]:
+    """Собирает ссылки только для зарегистрированных вложенных разделов группы"""
+    views = current_app.view_functions
     return {
         "detail": url_for("groups.detail", group_id=group_id),
-        "wishlist": f"{prefix}/wishlist",
-        "recipient": f"{prefix}/recipient",
-        "chat": f"{prefix}/chats",
-        "progress": f"{prefix}/progress",
+        "wishlist": url_for("wishlists.index", group_id=group_id) if "wishlists.index" in views else None,
+        "recipient": url_for("draw.recipient", group_id=group_id) if "draw.recipient" in views else None,
+        "chat": url_for("chat.index", group_id=group_id) if "chat.index" in views else None,
+        "progress": url_for("progress.index", group_id=group_id) if "progress.index" in views else None,
     }
 
 

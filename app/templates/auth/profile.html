@@ -127,27 +127,34 @@
     </div>
   </section>
 
+  {% set can_delete_account = delete_action is defined and delete_action %}
   <section class="flex flex-col gap-3.5" aria-labelledby="danger-zone-heading">
     <h2 id="danger-zone-heading" class="text-[var(--error-fg)]">Удаление аккаунта</h2>
     <div class="n-card flex flex-col gap-4 border-[var(--error-border)]/60 p-6 sm:flex-row sm:items-center sm:justify-between">
       <p class="max-w-md text-sm text-[var(--ink-secondary)]">
         Учётные данные и персональный контент будут удалены без восстановления, текущая сессия завершится сразу.
       </p>
-      <button type="button" class="n-btn n-btn-danger-outline shrink-0" data-dialog-open="delete-account-dialog">
+      <button
+        type="button"
+        class="n-btn n-btn-danger-outline shrink-0"
+        {% if can_delete_account %}data-dialog-open="delete-account-dialog"{% else %}disabled title="Удаление аккаунта появится на следующем этапе"{% endif %}
+      >
         Удалить аккаунт
       </button>
     </div>
   </section>
 </div>
 
+{% if can_delete_account %}
 {{ confirm_dialog(
   id='delete-account-dialog',
   title='Удалить аккаунт?',
   body='Учётные данные и персональный контент будут удалены, а текущая сессия станет недействительной. Действие необратимо.',
   confirm_label='Удалить аккаунт',
   cancel_label='Отмена',
-  form_action=delete_action if delete_action is defined else '/profile/delete',
+  form_action=delete_action,
   confirm_variant='danger',
   csrf_value=csrf_token() if csrf_token is defined else ''
 ) }}
+{% endif %}
 {% endblock %}
