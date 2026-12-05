@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from flask_login import UserMixin
-from sqlalchemy import CheckConstraint, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.extensions import db, login_manager
@@ -56,6 +56,8 @@ class Group(db.Model):
     drawn_at: Mapped[datetime | None] = timestamp()
     completed_at: Mapped[datetime | None] = timestamp()
     created_at: Mapped[datetime] = timestamp(server_default=func.now())
+    # Хеш состава и исключений последней невозможной жеребьевки: повтор без изменений отклоняется
+    failed_inputs_hash: Mapped[str | None] = mapped_column(db.String(64))
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="group", passive_deletes="all")
     invitations: Mapped[list["Invitation"]] = relationship(back_populates="group", passive_deletes="all")
@@ -96,6 +98,70 @@ class Invitation(db.Model):
     created_at: Mapped[datetime] = timestamp(server_default=func.now())
 
     group: Mapped[Group] = relationship(back_populates="invitations")
+
+
+def same_group_member(column: str, name: str, **options) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["group_id", column], ["memberships.group_id", "memberships.id"], name=name, **options
+    )
+
+
+class Exclusion(db.Model):
+    __tablename__ = "exclusions"
+    __table_args__ = (
+        same_group_member("member_a_id", "fk_exclusions_member_a", ondelete="CASCADE"),
+        same_group_member("member_b_id", "fk_exclusions_member_b", ondelete="CASCADE"),
+        # Упорядоченная пара исключает и a = b, и ту же пару в обратном порядке
+        CheckConstraint("member_a_id < member_b_id", name="ck_exclusions_ordered_pair"),
+        UniqueConstraint("group_id", "member_a_id", "member_b_id", name="uq_exclusions_pair"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    group_id: Mapped[uuid.UUID]
+    member_a_id: Mapped[uuid.UUID]
+    member_b_id: Mapped[uuid.UUID]
+
+
+class Assignment(db.Model):
+    __tablename__ = "assignments"
+    __table_args__ = (
+        same_group_member("giver_id", "fk_assignments_giver"),
+        same_group_member("receiver_id", "fk_assignments_receiver"),
+        CheckConstraint("giver_id <> receiver_id", name="ck_assignments_not_self"),
+        UniqueConstraint("group_id", "giver_id", name="uq_assignments_group_giver"),
+        UniqueConstraint("group_id", "receiver_id", name="uq_assignments_group_receiver"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    group_id: Mapped[uuid.UUID]
+    giver_id: Mapped[uuid.UUID]
+    receiver_id: Mapped[uuid.UUID]
+    purchased_at: Mapped[datetime | None] = timestamp()
+    received_at: Mapped[datetime | None] = timestamp()
+    revealed_at: Mapped[datetime | None] = timestamp()
+
+
+class Notification(db.Model):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('draw_done', 'draw_impossible', 'message', 'exchange_soon')", name="ck_notifications_kind"
+        ),
+        CheckConstraint("email_status IN ('pending', 'sent', 'failed')", name="ck_notifications_email_status"),
+        CheckConstraint("attempts >= 0", name="ck_notifications_attempts"),
+        UniqueConstraint("user_id", "dedup_key", name="uq_notifications_user_dedup_key"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(db.ForeignKey("users.id", ondelete="CASCADE"))
+    group_id: Mapped[uuid.UUID] = mapped_column(db.ForeignKey("groups.id"))
+    kind: Mapped[str] = mapped_column(db.String(32))
+    dedup_key: Mapped[str] = mapped_column(db.String(200))
+    read_at: Mapped[datetime | None] = timestamp()
+    email_status: Mapped[str] = mapped_column(db.String(16), default="pending")
+    attempts: Mapped[int] = mapped_column(default=0)
+    next_attempt_at: Mapped[datetime | None] = timestamp()
+    created_at: Mapped[datetime] = timestamp(server_default=func.now())
 
 
 @login_manager.user_loader

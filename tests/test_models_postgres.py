@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import create_app
 from app.extensions import db
-from app.models import Group, Invitation, Membership, User
+from app.models import Assignment, Exclusion, Group, Invitation, Membership, Notification, User
 from tests.conftest import MIGRATIONS, make_test_config
 
 pytestmark = pytest.mark.integration
@@ -90,12 +90,38 @@ def test_check_and_unique_constraints_exist(connection):
         "ck_groups_dates_order",
         "ck_memberships_role",
         "ck_memberships_status",
+        "ck_exclusions_ordered_pair",
+        "ck_assignments_not_self",
+        "ck_notifications_kind",
+        "ck_notifications_email_status",
+        "ck_notifications_attempts",
     }
     assert uniques == {
         "users_email_key",
         "uq_memberships_group_user",
         "uq_memberships_group_id",
         "invitations_token_hash_key",
+        "uq_exclusions_pair",
+        "uq_assignments_group_giver",
+        "uq_assignments_group_receiver",
+        "uq_notifications_user_dedup_key",
+    }
+
+
+def test_foreign_keys_and_delete_rules(connection):
+    inspector = inspect(connection)
+    keys = {
+        key["name"]: (key["constrained_columns"], key["referred_table"], key["options"].get("ondelete"))
+        for table in ("exclusions", "assignments", "notifications")
+        for key in inspector.get_foreign_keys(table)
+    }
+    assert keys == {
+        "fk_exclusions_member_a": (["group_id", "member_a_id"], "memberships", "CASCADE"),
+        "fk_exclusions_member_b": (["group_id", "member_b_id"], "memberships", "CASCADE"),
+        "fk_assignments_giver": (["group_id", "giver_id"], "memberships", None),
+        "fk_assignments_receiver": (["group_id", "receiver_id"], "memberships", None),
+        "notifications_user_id_fkey": (["user_id"], "users", "CASCADE"),
+        "notifications_group_id_fkey": (["group_id"], "groups", None),
     }
 
 
@@ -233,3 +259,172 @@ def test_timestamps_keep_the_instant_for_any_offset(connection):
     stored = connection.execute(db.select(Group.draw_at).where(Group.id == group_id)).scalar_one()
     assert stored == NOW
     assert stored.utcoffset() == timedelta(0)
+
+
+def add_member(connection, group_id, **changes):
+    return insert(connection, Membership, group_id=group_id, user_id=add_user(connection), **changes)
+
+
+@pytest.fixture
+def group(connection):
+    group_id = add_group(connection)
+    return group_id, sorted(add_member(connection, group_id) for _ in range(3))
+
+
+def add_exclusion(connection, group_id, first, second):
+    return insert(connection, Exclusion, group_id=group_id, member_a_id=first, member_b_id=second)
+
+
+def add_assignment(connection, group_id, giver, receiver):
+    return insert(connection, Assignment, group_id=group_id, giver_id=giver, receiver_id=receiver)
+
+
+def count(connection, model):
+    return connection.execute(db.select(db.func.count()).select_from(model.__table__)).scalar_one()
+
+
+def test_uuid_order_matches_python(connection):
+    # Сервис упорядочивает пару исключения в Python, а CHECK сравнивает в PostgreSQL
+    values = [uuid.UUID(f"{first:02x}" + "0" * 30) for first in (0x00, 0x7F, 0x80, 0xFF)] + [
+        uuid.uuid4() for _ in range(20)
+    ]
+    ordered = connection.execute(
+        text("SELECT value FROM unnest(CAST(:values AS uuid[])) AS value ORDER BY value"), {"values": values}
+    ).scalars()
+    assert list(ordered) == sorted(values)
+
+
+def test_exclusion_pair_is_ordered_and_unique(connection, group):
+    group_id, (first, second, third) = group
+    add_exclusion(connection, group_id, first, second)
+    add_exclusion(connection, group_id, first, third)
+
+    for pair in [(second, first), (first, first)]:
+        assert_violation(
+            connection, "ck_exclusions_ordered_pair", lambda pair=pair: add_exclusion(connection, group_id, *pair)
+        )
+    assert_violation(connection, "uq_exclusions_pair", lambda: add_exclusion(connection, group_id, first, second))
+
+
+def test_exclusion_members_belong_to_the_group(connection, group):
+    group_id, (first, second, _) = group
+    other_group = add_group(connection)
+    lowest = add_member(connection, other_group, id=uuid.UUID(int=0))
+    highest = add_member(connection, other_group, id=uuid.UUID(int=2**128 - 1))
+
+    assert_violation(connection, "fk_exclusions_member_a", lambda: add_exclusion(connection, group_id, lowest, first))
+    assert_violation(connection, "fk_exclusions_member_b", lambda: add_exclusion(connection, group_id, first, highest))
+    assert_violation(
+        connection, "fk_exclusions_member_a", lambda: add_exclusion(connection, other_group, first, second)
+    )
+
+
+def test_deleting_member_deletes_its_exclusions(connection, group):
+    group_id, (first, second, third) = group
+    add_exclusion(connection, group_id, first, second)
+    add_exclusion(connection, group_id, second, third)
+
+    connection.execute(db.delete(Membership.__table__).where(Membership.__table__.c.id == second))
+
+    assert count(connection, Exclusion) == 0
+
+
+def test_assignment_constraints(connection, group):
+    group_id, (first, second, third) = group
+    add_assignment(connection, group_id, first, second)
+    add_assignment(connection, group_id, second, first)
+
+    assert_violation(connection, "ck_assignments_not_self", lambda: add_assignment(connection, group_id, third, third))
+    assert_violation(
+        connection, "uq_assignments_group_giver", lambda: add_assignment(connection, group_id, first, third)
+    )
+    assert_violation(
+        connection, "uq_assignments_group_receiver", lambda: add_assignment(connection, group_id, third, second)
+    )
+
+
+def test_assignment_members_belong_to_the_group(connection, group):
+    group_id, (first, _, _) = group
+    stranger = add_member(connection, add_group(connection))
+    assert_violation(
+        connection, "fk_assignments_receiver", lambda: add_assignment(connection, group_id, first, stranger)
+    )
+    assert_violation(connection, "fk_assignments_giver", lambda: add_assignment(connection, group_id, stranger, first))
+
+
+@pytest.mark.parametrize("side, constraint", [(0, "fk_assignments_giver"), (1, "fk_assignments_receiver")])
+def test_member_with_assignment_cannot_be_deleted(connection, group, side, constraint):
+    group_id, members = group
+    add_assignment(connection, group_id, members[0], members[1])
+    table = Membership.__table__
+    assert_violation(
+        connection, constraint, lambda: connection.execute(db.delete(table).where(table.c.id == members[side]))
+    )
+
+
+def test_anonymized_member_keeps_assignment(connection, group):
+    group_id, (first, second, _) = group
+    add_assignment(connection, group_id, first, second)
+    table = Membership.__table__
+    user_id = connection.execute(db.select(table.c.user_id).where(table.c.id == first)).scalar_one()
+
+    connection.execute(db.update(table).where(table.c.id == first).values(user_id=None))
+    connection.execute(db.delete(User.__table__).where(User.__table__.c.id == user_id))
+
+    assert count(connection, Assignment) == 1
+
+
+def add_notification(connection, user_id, group_id, **changes):
+    values = {"user_id": user_id, "group_id": group_id, "kind": "draw_done", "dedup_key": "draw_done:1"} | changes
+    return insert(connection, Notification, **values)
+
+
+def test_notification_defaults_for_core_insert(connection):
+    user_id, group_id = add_user(connection), add_group(connection)
+    notification_id = add_notification(connection, user_id, group_id)
+    row = connection.execute(
+        db.select(Notification.__table__).where(Notification.__table__.c.id == notification_id)
+    ).one()
+    assert (row.email_status, row.attempts, row.read_at, row.next_attempt_at) == ("pending", 0, None, None)
+    assert row.created_at.tzinfo is not None
+
+
+@pytest.mark.parametrize(
+    "constraint, changes",
+    [
+        ("ck_notifications_kind", {"kind": "secret_pair"}),
+        ("ck_notifications_email_status", {"email_status": "queued"}),
+        ("ck_notifications_attempts", {"attempts": -1}),
+    ],
+)
+def test_invalid_notification_is_rejected(connection, constraint, changes):
+    user_id, group_id = add_user(connection), add_group(connection)
+    assert_violation(connection, constraint, lambda: add_notification(connection, user_id, group_id, **changes))
+
+
+def test_notification_is_deduplicated_per_user(connection):
+    first_user, second_user, group_id = add_user(connection), add_user(connection), add_group(connection)
+    add_notification(connection, first_user, group_id)
+    add_notification(connection, second_user, group_id)
+    assert_violation(
+        connection, "uq_notifications_user_dedup_key", lambda: add_notification(connection, first_user, group_id)
+    )
+
+
+def test_notification_foreign_keys(connection):
+    user_id, group_id = add_user(connection), add_group(connection)
+    assert_violation(
+        connection, "notifications_user_id_fkey", lambda: add_notification(connection, uuid.uuid4(), group_id)
+    )
+    assert_violation(
+        connection, "notifications_group_id_fkey", lambda: add_notification(connection, user_id, uuid.uuid4())
+    )
+
+
+def test_deleting_user_deletes_notifications(connection):
+    user_id = add_user(connection)
+    add_notification(connection, user_id, add_group(connection))
+
+    connection.execute(db.delete(User.__table__).where(User.__table__.c.id == user_id))
+
+    assert count(connection, Notification) == 0

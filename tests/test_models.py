@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateTable
 
 from app.extensions import db
-from app.models import Group, Invitation, Membership, User, load_user
+from app.models import Group, Invitation, Membership, Notification, User, load_user
 
 NOW = datetime(2026, 12, 5, 12, tzinfo=UTC)
 
@@ -57,7 +57,15 @@ def member(database):
 
 def test_models_are_registered_for_migrations(app):
     tables = app.extensions["migrate"].db.metadata.tables
-    assert set(tables) == {"users", "groups", "memberships", "invitations"}
+    assert set(tables) == {
+        "users",
+        "groups",
+        "memberships",
+        "invitations",
+        "exclusions",
+        "assignments",
+        "notifications",
+    }
 
 
 def test_postgresql_ddl_uses_agreed_types(app):
@@ -76,6 +84,7 @@ def test_postgresql_ddl_uses_agreed_types(app):
         (Group, "created_at", True),
         (Membership, "joined_at", False),
         (Invitation, "created_at", True),
+        (Notification, "created_at", True),
     ],
 )
 def test_postgresql_ddl_timestamp_defaults(model, column, server_default):
@@ -116,8 +125,17 @@ def test_models_are_saved_with_defaults_and_relations(member):
     assert (member.group.status, member.group.auto_draw, member.status) == ("OPEN", False, "active")
     assert member.group.budget == Decimal("10000.50")
     assert member.group.drawn_at is None and member.group.completed_at is None
+    assert member.group.failed_inputs_hash is None
     assert invitation.active is True
     assert member.user.created_at and member.group.created_at and member.joined_at and invitation.created_at
+
+
+def test_notification_defaults(member):
+    notification = Notification(user_id=member.user_id, group_id=member.group_id, kind="draw_done", dedup_key="k")
+    save(notification)
+    assert (notification.email_status, notification.attempts) == ("pending", 0)
+    assert notification.read_at is None and notification.next_attempt_at is None
+    assert isinstance(notification.id, uuid.UUID) and notification.created_at
 
 
 def test_default_role_is_member(member):
