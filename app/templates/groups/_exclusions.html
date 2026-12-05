@@ -1,0 +1,108 @@
+{% from "partials/icons.html" import icon %}
+{% from "partials/components.html" import alert, empty_state, htmx_skeleton %}
+
+{% set grp = group if group is defined and group else {} %}
+{% set grp_id = grp.get('id') if grp is mapping else (grp.id if grp else None) %}
+{% set grp_prefix = ('/groups/' ~ grp_id) if grp_id else '/groups/empty' %}
+{% set editable = can_edit if can_edit is defined else False %}
+{% set member_list = members if members is defined and members else [] %}
+{% set exclusion_list = exclusions if exclusions is defined and exclusions else [] %}
+{% set err = error if error is defined and error else None %}
+
+<div id="exclusions-fragment" class="flex flex-1 flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+    <span>Запрещённые пары не назначаются друг другу при жеребьёвке.</span>
+    <span class="tabular-nums">Пар: {{ exclusion_list|length }}</span>
+  </div>
+
+  {% if err %}
+    {{ alert(err, variant='error', title='Не удалось обновить исключения') }}
+  {% endif %}
+
+  {% if editable %}
+    <form
+      method="post"
+      action="{{ grp_prefix }}/exclusions"
+      hx-post="{{ grp_prefix }}/exclusions"
+      hx-target="#exclusions-fragment"
+      hx-swap="outerHTML"
+      hx-indicator="#exclusions-add-spinner, #exclusions-loading"
+      class="n-card flex flex-col gap-3 p-4"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="n-field">
+          <label for="exclusion-member-a" class="text-xs font-medium text-[var(--ink-secondary)]">Участник 1</label>
+          <select id="exclusion-member-a" name="member_a" class="n-select text-sm" required {% if member_list|length < 2 %}disabled{% endif %}>
+            <option value="">Выберите участника</option>
+            {% for m in member_list %}
+              <option value="{{ m.id }}">{{ m.display_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="n-field">
+          <label for="exclusion-member-b" class="text-xs font-medium text-[var(--ink-secondary)]">Участник 2</label>
+          <select id="exclusion-member-b" name="member_b" class="n-select text-sm" required {% if member_list|length < 2 %}disabled{% endif %}>
+            <option value="">Выберите участника</option>
+            {% for m in member_list %}
+              <option value="{{ m.id }}">{{ m.display_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        {% if member_list|length < 2 %}
+          <span class="text-xs text-[var(--ink-muted)]">Нужно минимум 2 участника в группе.</span>
+        {% else %}
+          <span class="text-xs text-[var(--ink-muted)]">Ограничение действует в обе стороны.</span>
+        {% endif %}
+        <button type="submit" class="n-btn n-btn-dark n-btn-sm" {% if member_list|length < 2 %}disabled{% endif %}>
+          <span id="exclusions-add-spinner" class="htmx-indicator n-spinner" aria-hidden="true"></span>
+          {{ icon('plus', 14) }}<span>Добавить пару</span>
+        </button>
+      </div>
+    </form>
+  {% endif %}
+
+  {% if exclusion_list %}
+    <ul class="m-0 flex-1 list-none divide-y divide-[var(--border-soft)] rounded-xl border border-[var(--border-hairline)] p-0" role="list">
+      {% for ex in exclusion_list %}
+        <li class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+          <span class="min-w-0 truncate">{{ ex.member_a_name }} ↔ {{ ex.member_b_name }}</span>
+          {% if editable %}
+            <form
+              method="post"
+              action="{{ grp_prefix }}/exclusions/{{ ex.id }}/delete"
+              hx-post="{{ grp_prefix }}/exclusions/{{ ex.id }}/delete"
+              hx-target="#exclusions-fragment"
+              hx-swap="outerHTML"
+              hx-indicator="#exclusions-loading"
+              class="shrink-0"
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+              <button
+                type="submit"
+                class="n-btn n-btn-ghost n-btn-sm text-[var(--error-fg)]"
+                aria-label="Удалить исключение {{ ex.member_a_name }} и {{ ex.member_b_name }}"
+              >
+                Удалить
+              </button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    {{ empty_state(
+      title='Исключения не заданы',
+      description='Когда в группе будет не менее 2 участников, здесь можно запретить взаимное назначение конкретным парам до запуска жеребьёвки.',
+      icon_name='ban',
+      extra_class='flex-1 justify-center'
+    ) }}
+  {% endif %}
+
+  {{ htmx_skeleton('exclusions-loading', lines=2) }}
+</div>

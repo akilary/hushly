@@ -100,7 +100,6 @@ def create_preview_app() -> Flask:
             group={},
             my_role="organizer",
             members=[],
-            exclusions=[],
             progress=None,
             invite_url="",
             invite_expires_at="",
