@@ -60,8 +60,9 @@
             </svg>
           </button>
 
+          {% set topbar_brand_href = home_url if home_url is defined and home_url else ('/groups' if (current_user is defined and current_user and current_user.is_authenticated) else '/login') %}
           <nav aria-label="Навигационная цепочка" class="flex min-w-0 items-center gap-2 text-sm">
-            <a href="/" class="n-snow-zone inline-flex shrink-0 items-center gap-2 rounded-md px-1.5 py-1 font-medium text-[var(--ink)] no-underline hover:text-[var(--ink-deep)]">
+            <a href="{{ topbar_brand_href }}" class="n-snow-zone inline-flex shrink-0 items-center gap-2 rounded-md px-1.5 py-1 font-medium text-[var(--ink)] no-underline hover:text-[var(--ink-deep)]">
               <span class="n-snow-layer lg:hidden" aria-hidden="true">
                 <span class="n-flake" style="--x:18%;--size:3px;--dur:5.4s;--delay:0s;--drift:5px;--fall:30px;"></span>
                 <span class="n-flake" style="--x:54%;--size:2.5px;--dur:6.8s;--delay:1.9s;--drift:-4px;--fall:30px;"></span>

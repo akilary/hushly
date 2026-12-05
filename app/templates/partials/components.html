@@ -133,7 +133,7 @@
   </div>
 {% endmacro %}
 
-{% macro field_budget(id, name, label, value='', hint=None, error=None, required=True, min_val=500, step_val=1000, max_val=10000000, disabled=False, presets=None, client_error_text='Укажите положительную сумму в тенге (KZT).') %}
+{% macro field_budget(id, name, label, value='', hint=None, error=None, required=True, min_val='0.01', step_val=1000, max_val='9999999999.99', disabled=False, presets=None, client_error_text='Укажите сумму от 0.01 до 9 999 999 999.99 KZT (не более 2 знаков после запятой).') %}
   {%- set has_error = error is not none and error != '' -%}
   {%- set describedby_parts = [] -%}
   {%- if hint -%}{% set _ = describedby_parts.append(id ~ '-hint') %}{%- endif -%}
@@ -161,10 +161,10 @@
           id="{{ id }}"
           name="{{ name }}"
           type="number"
-          inputmode="numeric"
+          inputmode="decimal"
           min="{{ min_val }}"
           max="{{ max_val }}"
-          step="1"
+          step="0.01"
           value="{{ value }}"
           placeholder="0"
           class="n-stepper-input"
@@ -407,24 +407,33 @@
 {% endmacro %}
 
 {% macro group_subnav(group_id=None, active='detail', urls=None) %}
-  {%- set u = urls if urls is defined and urls else {} -%}
+  {%- set has_urls = urls is defined and urls is not none -%}
+  {%- set u = urls if has_urls else {} -%}
   {%- set prefix = ('/groups/' ~ group_id) if group_id else '/groups/empty' -%}
+  {%- set detail_url = u.get('detail') if has_urls else prefix -%}
+  {%- set wishlist_url = u.get('wishlist') if has_urls else None -%}
+  {%- set recipient_url = u.get('recipient') if has_urls else (prefix ~ '/recipient') -%}
+  {%- set chat_url = u.get('chat') if has_urls else None -%}
+  {%- set progress_url = u.get('progress') if has_urls else None -%}
+  {%- set tabs = [
+    ('detail', detail_url, 'users', 'Обзор'),
+    ('wishlist', wishlist_url, 'list', 'Мой вишлист'),
+    ('recipient', recipient_url, 'gift', 'Получатель'),
+    ('chat', chat_url, 'chat', 'Анонимный чат'),
+    ('progress', progress_url, 'chart', 'Прогресс')
+  ] -%}
   <nav aria-label="Разделы группы" class="n-tabs">
-    <a href="{{ u.get('detail', prefix) }}" class="n-tab" {% if active == 'detail' %}aria-current="page"{% endif %}>
-      {{ icon('users', 15) }}<span>Обзор</span>
-    </a>
-    <a href="{{ u.get('wishlist', prefix ~ '/wishlist') }}" class="n-tab" {% if active == 'wishlist' %}aria-current="page"{% endif %}>
-      {{ icon('list', 15) }}<span>Мой вишлист</span>
-    </a>
-    <a href="{{ u.get('recipient', prefix ~ '/recipient') }}" class="n-tab" {% if active == 'recipient' %}aria-current="page"{% endif %}>
-      {{ icon('gift', 15) }}<span>Получатель</span>
-    </a>
-    <a href="{{ u.get('chat', prefix ~ '/chats') }}" class="n-tab" {% if active == 'chat' %}aria-current="page"{% endif %}>
-      {{ icon('chat', 15) }}<span>Анонимный чат</span>
-    </a>
-    <a href="{{ u.get('progress', prefix ~ '/progress') }}" class="n-tab" {% if active == 'progress' %}aria-current="page"{% endif %}>
-      {{ icon('chart', 15) }}<span>Прогресс</span>
-    </a>
+    {% for key, href, ico, label in tabs %}
+      {% if href %}
+        <a href="{{ href }}" class="n-tab" {% if active == key %}aria-current="page"{% endif %}>
+          {{ icon(ico, 15) }}<span>{{ label }}</span>
+        </a>
+      {% else %}
+        <span class="n-tab cursor-not-allowed opacity-50" aria-disabled="true" title="Раздел скоро появится">
+          {{ icon(ico, 15) }}<span>{{ label }}</span>
+        </span>
+      {% endif %}
+    {% endfor %}
   </nav>
 {% endmacro %}
 
