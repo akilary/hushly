@@ -13,7 +13,6 @@
 {% set grp_exchange_at = grp.get('exchange_at') %}
 {% set role = my_role if my_role is defined and my_role else 'organizer' %}
 {% set member_list = members if members is defined and members else [] %}
-{% set exclusion_list = exclusions if exclusions is defined and exclusions else [] %}
 {% set prog = progress if progress is defined and progress else {} %}
 {% set members_count = member_list|length %}
 {% set purchased_count = prog.get('purchased', 0) %}
@@ -52,6 +51,14 @@
         >
           Запустить жеребьёвку
         </button>
+      {% elif grp_status == 'OPEN' %}
+        <button
+          type="button"
+          class="n-btn n-btn-danger-outline"
+          data-dialog-open="leave-group-dialog"
+        >
+          Выйти из группы
+        </button>
       {% endif %}
     </div>
   </div>
@@ -85,10 +92,6 @@
       </div>
     </dl>
   </section>
-
-  {% if draw_error is defined and draw_error %}
-    {{ alert(draw_error, variant='error', title='Жеребьёвка не выполнена') }}
-  {% endif %}
 
   <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
     <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="members-heading">
@@ -164,24 +167,23 @@
       <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="exclusions-heading">
         <div class="flex min-h-7 flex-wrap items-baseline justify-between gap-2">
           <h2 id="exclusions-heading">Двусторонние исключения</h2>
-          <span class="tabular-nums text-xs text-[var(--ink-muted)]">Пар: {{ exclusion_list|length }}</span>
         </div>
 
-        {% if exclusion_list %}
-          <ul class="m-0 flex-1 list-none divide-y divide-[var(--border-soft)] rounded-xl border border-[var(--border-hairline)] p-0" role="list">
-            {% for ex in exclusion_list %}
-              <li class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                <span>{{ ex.member_a_name }} ↔ {{ ex.member_b_name }}</span>
-              </li>
-            {% endfor %}
-          </ul>
+        {% if grp_id %}
+          <div
+            id="exclusions-fragment"
+            hx-get="/groups/{{ grp_id }}/exclusions"
+            hx-trigger="load"
+            hx-swap="outerHTML"
+            class="flex flex-1 flex-col"
+          >
+            <div class="n-card flex flex-1 flex-col justify-center gap-3 p-6">
+              <span class="n-skeleton h-3.5 w-full"></span>
+              <span class="n-skeleton h-3.5 w-3/4"></span>
+            </div>
+          </div>
         {% else %}
-          {{ empty_state(
-            title='Исключения не заданы',
-            description='Когда в группе будет не менее 2 участников, здесь можно запретить взаимное назначение конкретным парам до запуска жеребьёвки.',
-            icon_name='ban',
-            extra_class='flex-1 justify-center'
-          ) }}
+          {% include "groups/_exclusions.html" %}
         {% endif %}
       </section>
 
@@ -208,6 +210,17 @@
   cancel_label='Отмена',
   form_action=draw_action if draw_action is defined else '/groups/empty/draw',
   confirm_variant='primary',
+  csrf_value=csrf_token() if csrf_token is defined else ''
+) }}
+{% elif grp_status == 'OPEN' %}
+{{ confirm_dialog(
+  id='leave-group-dialog',
+  title='Выйти из группы?',
+  body='Вы перестанете участвовать в этом обмене. Вернуться можно только по новой или действующей ссылке-приглашению до начала жеребьёвки.',
+  confirm_label='Выйти из группы',
+  cancel_label='Отмена',
+  form_action=leave_action if leave_action is defined else (('/groups/' ~ grp_id ~ '/leave') if grp_id else '/groups/empty/leave'),
+  confirm_variant='danger',
   csrf_value=csrf_token() if csrf_token is defined else ''
 ) }}
 {% endif %}

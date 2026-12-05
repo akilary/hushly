@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
-from flask import Blueprint, Flask, Response, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Flask, Response, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.extensions import login_manager
@@ -119,14 +119,19 @@ def detail(group_id: uuid.UUID) -> str:
     except GroupNotFoundError:
         abort(404)
 
+    draw_action = (
+        url_for("draw.run", group_id=group_id)
+        if "draw.run" in current_app.view_functions
+        else f"/groups/{group_id}/draw"
+    )
     return render_template(
         "groups/detail.html",
         **context,
-        exclusions=[],
         group_urls=_group_urls(group_id),
         invite_action=url_for("groups.invite", group_id=group_id),
         invite_revoke_action=url_for("groups.revoke_invite", group_id=group_id),
-        draw_action=f"/groups/{group_id}/draw",
+        leave_action=url_for("groups.leave", group_id=group_id),
+        draw_action=draw_action,
     )
 
 
@@ -177,6 +182,21 @@ def revoke_invite(group_id: uuid.UUID) -> tuple[str, int] | str:
         return render_template("groups/_invite.html", **ctx), 409
 
     return render_template("groups/_invite.html", **_invite_context(group_id))
+
+
+@bp.post("/groups/<uuid:group_id>/leave")
+@login_required
+def leave(group_id: uuid.UUID) -> Response:
+    """Удаляет текущего участника из открытой группы"""
+    try:
+        group_service.leave_group(group_id, current_user.id)
+    except GroupNotFoundError:
+        abort(404)
+    except GroupConflictError:
+        abort(409)
+
+    flash("Вы вышли из группы.", "info")
+    return redirect(url_for("groups.index"))
 
 
 @bp.route("/join/<token>", methods=["GET", "POST"])

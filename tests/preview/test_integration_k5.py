@@ -219,3 +219,80 @@ def test_invite_fragment_active_without_raw_url(app: Flask) -> None:
     assert "Обновить ссылку" in html
     assert "Отозвать" in html
     assert "20.12.2026, 18:00" in html
+
+
+def test_exclusions_fragment_k13_contract(app: Flask) -> None:
+    """Проверяет рендер фрагмента исключений _exclusions.html по контракту K13"""
+    gid = "11111111-1111-1111-1111-111111111111"
+    ex_id = "22222222-2222-2222-2222-222222222222"
+    members = [
+        {"id": "aaaa", "display_name": "Алиса"},
+        {"id": "bbbb", "display_name": "Борис"},
+    ]
+    exclusions = [{"id": ex_id, "member_a_name": "Алиса", "member_b_name": "Борис"}]
+
+    with app.test_request_context(f"/groups/{gid}/exclusions"):
+        editable_html = render_template(
+            "groups/_exclusions.html",
+            group={"id": gid},
+            can_edit=True,
+            members=members,
+            exclusions=exclusions,
+            error="Нельзя выбрать одного участника дважды.",
+        )
+    assert 'id="exclusions-fragment"' in editable_html
+    assert f'action="/groups/{gid}/exclusions"' in editable_html
+    assert f'hx-post="/groups/{gid}/exclusions"' in editable_html
+    assert 'name="member_a"' in editable_html
+    assert 'name="member_b"' in editable_html
+    assert f'action="/groups/{gid}/exclusions/{ex_id}/delete"' in editable_html
+    assert f'hx-post="/groups/{gid}/exclusions/{ex_id}/delete"' in editable_html
+    assert 'name="csrf_token"' in editable_html
+    assert "Алиса ↔ Борис" in editable_html
+    assert "Нельзя выбрать одного участника дважды." in editable_html
+
+    with app.test_request_context(f"/groups/{gid}/exclusions"):
+        readonly_html = render_template(
+            "groups/_exclusions.html",
+            group={"id": gid},
+            can_edit=False,
+            members=members,
+            exclusions=exclusions,
+            error=None,
+        )
+    assert "Алиса ↔ Борис" in readonly_html
+    assert 'name="member_a"' not in readonly_html
+    assert "/delete" not in readonly_html
+
+
+def test_recipient_template_k13_links_from_group_id(app: Flask) -> None:
+    """Проверяет построение ссылок страницы получателя из group.id без group_urls"""
+    gid = "33333333-3333-3333-3333-333333333333"
+    group = {"id": gid, "name": "Отдел", "budget": "5 000"}
+
+    with app.test_request_context(f"/groups/{gid}/recipient"):
+        assigned_html = render_template(
+            "draw/recipient.html",
+            group=group,
+            recipient={"display_name": "Борис", "avatar_key": "pine"},
+            wishlist={"preferences": "Кофе", "unwanted_gifts": "", "items": []},
+            budget="5 000",
+        )
+    assert f'href="/groups/{gid}"' in assigned_html
+    assert f'href="/groups/{gid}/chats"' in assigned_html
+    assert f'action="/groups/{gid}/gift/purchased"' in assigned_html
+    assert f'action="/groups/{gid}/reveal"' in assigned_html
+    assert "/groups/empty" not in assigned_html
+    assert 'href="/chat"' not in assigned_html
+
+    with app.test_request_context(f"/groups/{gid}/recipient"):
+        empty_html = render_template(
+            "draw/recipient.html",
+            group=group,
+            recipient=None,
+            wishlist={},
+            budget="5 000",
+        )
+    assert f'href="/groups/{gid}"' in empty_html
+    assert f'href="/groups/{gid}/wishlist"' in empty_html
+    assert "/groups/empty" not in empty_html
