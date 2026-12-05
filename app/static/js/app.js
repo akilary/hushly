@@ -313,9 +313,17 @@
       const presetBtns = fieldBox ? fieldBox.querySelectorAll("[data-stepper-preset]") : [];
       if (!input) return;
 
-      const step = Math.max(1, parseInt(wrap.getAttribute("data-step") || "1000", 10));
-      const minVal = Math.max(0, parseInt(wrap.getAttribute("data-min") || "0", 10));
-      const maxVal = parseInt(wrap.getAttribute("data-max") || "10000000", 10);
+      const rawStep = Number.parseFloat(wrap.getAttribute("data-step") || "1000");
+      const step = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 1000;
+      const rawMin = Number.parseFloat(wrap.getAttribute("data-min") || "0.01");
+      const minVal = Number.isFinite(rawMin) ? Math.max(0.01, rawMin) : 0.01;
+      const rawMax = Number.parseFloat(wrap.getAttribute("data-max") || "9999999999.99");
+      const maxVal = Number.isFinite(rawMax) ? rawMax : 9999999999.99;
+
+      const formatBudgetValue = (num) => {
+        const rounded = Math.round(num * 100) / 100;
+        return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0$/, "");
+      };
 
       const syncPresets = () => {
         const currentStr = input.value.trim();
@@ -329,44 +337,49 @@
 
       const applyValue = (nextVal, notifyToast = false) => {
         const clamped = Math.max(minVal, Math.min(maxVal, nextVal));
-        input.value = String(clamped);
+        const valueStr = formatBudgetValue(clamped);
+        input.value = valueStr;
         syncPresets();
         input.dispatchEvent(new Event("input", { bubbles: true }));
         input.dispatchEvent(new Event("change", { bubbles: true }));
         if (notifyToast) {
-          const formatted = clamped.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+          const [intPart, fracPart] = valueStr.split(".");
+          const formatted =
+            intPart.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (fracPart ? `.${fracPart}` : "");
           showToast(`Бюджет установлен: ${formatted} KZT`, "info");
         }
       };
 
       input.addEventListener("keydown", (event) => {
-        if (["e", "E", "+", "-", ".", ","].includes(event.key)) event.preventDefault();
+        if (["e", "E", "+", "-"].includes(event.key)) event.preventDefault();
       });
 
       input.addEventListener("input", () => {
-        const digits = input.value.replace(/[^\d]/g, "");
-        if (input.value !== digits) input.value = digits;
+        const normalized = input.value.replace(",", ".");
+        const match = normalized.match(/^\d*(?:\.\d{0,2})?/);
+        const sanitized = match ? match[0] : "";
+        if (input.value !== sanitized) input.value = sanitized;
         syncPresets();
       });
 
       if (decBtn) {
         decBtn.addEventListener("click", () => {
-          const current = parseInt(input.value, 10);
-          applyValue((Number.isNaN(current) ? 0 : current) - step);
+          const current = Number.parseFloat(input.value);
+          applyValue((Number.isFinite(current) ? current : 0) - step);
         });
       }
 
       if (incBtn) {
         incBtn.addEventListener("click", () => {
-          const current = parseInt(input.value, 10);
-          applyValue((Number.isNaN(current) ? 0 : current) + step);
+          const current = Number.parseFloat(input.value);
+          applyValue((Number.isFinite(current) ? current : 0) + step);
         });
       }
 
       presetBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
-          const presetVal = parseInt(btn.getAttribute("data-stepper-preset") || "0", 10);
-          if (!Number.isNaN(presetVal)) applyValue(presetVal, true);
+          const presetVal = Number.parseFloat(btn.getAttribute("data-stepper-preset") || "0");
+          if (Number.isFinite(presetVal)) applyValue(presetVal, true);
         });
       });
 

@@ -6,6 +6,9 @@
 {%- set user_name = (current_user.display_name if is_auth and current_user.display_name else '') -%}
 {%- set user_avatar = (current_user.avatar_key if is_auth and current_user.avatar_key else None) -%}
 {%- set g_urls = group_urls if group_urls is defined and group_urls else {} -%}
+{%- set brand_href = home_url if home_url is defined and home_url else ('/groups' if is_auth else '/login') -%}
+{%- set has_landing = home_url is defined and home_url == '/' -%}
+{%- set notif_href = notifications_url if notifications_url is defined and notifications_url else None -%}
 
 {% macro sidebar_body(in_drawer=False) %}
   <div class="n-snow-zone flex min-h-14 items-center justify-between gap-2 px-3.5 py-2.5">
@@ -17,7 +20,7 @@
       <span class="n-flake" style="--x:88%;--size:3px;--dur:6.9s;--delay:3.6s;--drift:4px;--fall:54px;--alpha:0.7;"></span>
     </div>
 
-    <a href="/" class="relative z-[1] flex min-w-0 items-center gap-2.5 text-[var(--ink)] no-underline hover:text-[var(--ink-deep)]">
+    <a href="{{ brand_href }}" class="relative z-[1] flex min-w-0 items-center gap-2.5 text-[var(--ink)] no-underline hover:text-[var(--ink-deep)]">
       <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="24" height="24" class="shrink-0 rounded-[5px]">
       <span class="min-w-0 truncate text-sm font-semibold tracking-tight">Hushly</span>
     </a>
@@ -44,11 +47,20 @@
     <div class="flex flex-col gap-0.5">
       <p class="n-side-section">Рабочее пространство</p>
       <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
-        <li>
-          <a href="/" class="n-side-link" {% if page == 'landing' %}aria-current="page"{% endif %}>
-            <span class="inline-flex items-center gap-2.5">{{ icon('home', 16) }}<span>Главная</span></span>
-          </a>
-        </li>
+        {% if has_landing %}
+          <li>
+            <a href="/" class="n-side-link" {% if page == 'landing' %}aria-current="page"{% endif %}>
+              <span class="inline-flex items-center gap-2.5">{{ icon('home', 16) }}<span>Главная</span></span>
+            </a>
+          </li>
+        {% else %}
+          <li>
+            <span class="n-side-link cursor-not-allowed opacity-50" aria-disabled="true" title="Главная страница скоро появится">
+              <span class="inline-flex items-center gap-2.5">{{ icon('home', 16) }}<span>Главная</span></span>
+              <span class="n-side-counter">Скоро</span>
+            </span>
+          </li>
+        {% endif %}
         <li>
           <a href="/groups" class="n-side-link" {% if page == 'groups' %}aria-current="page"{% endif %}>
             <span class="inline-flex items-center gap-2.5">{{ icon('users', 16) }}<span>Мои группы</span></span>
@@ -60,10 +72,17 @@
           </a>
         </li>
         <li>
-          <a href="/notifications" class="n-side-link" {% if page == 'notifications' %}aria-current="page"{% endif %}>
-            <span class="inline-flex items-center gap-2.5">{{ icon('bell', 16) }}<span>Уведомления</span></span>
-            <span class="n-side-counter" aria-label="Непрочитанных: {{ unread_total }}">{{ unread_total }}</span>
-          </a>
+          {% if notif_href %}
+            <a href="{{ notif_href }}" class="n-side-link" {% if page == 'notifications' %}aria-current="page"{% endif %}>
+              <span class="inline-flex items-center gap-2.5">{{ icon('bell', 16) }}<span>Уведомления</span></span>
+              <span class="n-side-counter" aria-label="Непрочитанных: {{ unread_total }}">{{ unread_total }}</span>
+            </a>
+          {% else %}
+            <span class="n-side-link cursor-not-allowed opacity-50" aria-disabled="true" title="Уведомления появятся на следующем этапе">
+              <span class="inline-flex items-center gap-2.5">{{ icon('bell', 16) }}<span>Уведомления</span></span>
+              <span class="n-side-counter">Скоро</span>
+            </span>
+          {% endif %}
         </li>
       </ul>
     </div>
@@ -72,31 +91,27 @@
       <div class="flex flex-col gap-0.5">
         <p class="n-side-section">Разделы обмена</p>
         <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
-          <li>
-            <a href="{{ g_urls.get('detail', '/groups/empty') }}" class="n-side-link" {% if page == 'group_detail' %}aria-current="page"{% endif %}>
-              <span class="inline-flex items-center gap-2.5">{{ icon('calendar', 16) }}<span>Событие и состав</span></span>
-            </a>
-          </li>
-          <li>
-            <a href="{{ g_urls.get('wishlist', '/wishlist') }}" class="n-side-link" {% if page == 'wishlist' %}aria-current="page"{% endif %}>
-              <span class="inline-flex items-center gap-2.5">{{ icon('list', 16) }}<span>Мой вишлист</span></span>
-            </a>
-          </li>
-          <li>
-            <a href="{{ g_urls.get('recipient', '/recipient') }}" class="n-side-link" {% if page == 'recipient' %}aria-current="page"{% endif %}>
-              <span class="inline-flex items-center gap-2.5">{{ icon('gift', 16) }}<span>Мой получатель</span></span>
-            </a>
-          </li>
-          <li>
-            <a href="{{ g_urls.get('chat', '/chat') }}" class="n-side-link" {% if page == 'chat' %}aria-current="page"{% endif %}>
-              <span class="inline-flex items-center gap-2.5">{{ icon('chat', 16) }}<span>Анонимный чат</span></span>
-            </a>
-          </li>
-          <li>
-            <a href="{{ g_urls.get('progress', '/progress') }}" class="n-side-link" {% if page == 'progress' %}aria-current="page"{% endif %}>
-              <span class="inline-flex items-center gap-2.5">{{ icon('chart', 16) }}<span>Прогресс обмена</span></span>
-            </a>
-          </li>
+          {% set group_nav_items = [
+            ('detail', 'group_detail', 'calendar', 'Событие и состав'),
+            ('wishlist', 'wishlist', 'list', 'Мой вишлист'),
+            ('recipient', 'recipient', 'gift', 'Мой получатель'),
+            ('chat', 'chat', 'chat', 'Анонимный чат'),
+            ('progress', 'progress', 'chart', 'Прогресс обмена')
+          ] %}
+          {% for key, nav_name, ico, label in group_nav_items %}
+            <li>
+              {% if g_urls.get(key) %}
+                <a href="{{ g_urls.get(key) }}" class="n-side-link" {% if page == nav_name %}aria-current="page"{% endif %}>
+                  <span class="inline-flex items-center gap-2.5">{{ icon(ico, 16) }}<span>{{ label }}</span></span>
+                </a>
+              {% else %}
+                <span class="n-side-link cursor-not-allowed opacity-50" aria-disabled="true" title="Раздел скоро появится">
+                  <span class="inline-flex items-center gap-2.5">{{ icon(ico, 16) }}<span>{{ label }}</span></span>
+                  <span class="n-side-counter">Скоро</span>
+                </span>
+              {% endif %}
+            </li>
+          {% endfor %}
         </ul>
       </div>
     {% endif %}
@@ -159,11 +174,18 @@
     {{ icon('plus', 19) }}
     <span>Создать</span>
   </a>
-  <a href="/notifications" class="n-bottom-link" {% if page == 'notifications' %}aria-current="page"{% endif %}>
-    {{ icon('bell', 19) }}
-    <span class="n-bottom-badge" aria-label="Непрочитанных: {{ unread_total }}">{{ unread_total }}</span>
-    <span>События</span>
-  </a>
+  {% if notif_href %}
+    <a href="{{ notif_href }}" class="n-bottom-link" {% if page == 'notifications' %}aria-current="page"{% endif %}>
+      {{ icon('bell', 19) }}
+      <span class="n-bottom-badge" aria-label="Непрочитанных: {{ unread_total }}">{{ unread_total }}</span>
+      <span>События</span>
+    </a>
+  {% else %}
+    <span class="n-bottom-link cursor-not-allowed opacity-50" aria-disabled="true" title="Уведомления скоро появятся">
+      {{ icon('bell', 19) }}
+      <span>События</span>
+    </span>
+  {% endif %}
   <a href="/profile" class="n-bottom-link" {% if page == 'profile' %}aria-current="page"{% endif %}>
     {{ icon('user', 19) }}
     <span>Профиль</span>
