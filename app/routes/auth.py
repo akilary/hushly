@@ -22,6 +22,7 @@ MAX_NAME_LEN = 80
 MIN_PASSWORD_LEN = 8
 MAX_PASSWORD_LEN = 256
 LOGIN_ERROR_TEXT = "Неверная почта или пароль."
+_DUMMY_PASSWORD_HASH = generate_password_hash("hushly-timing-dummy")
 
 
 @dataclass
@@ -149,9 +150,10 @@ def login() -> Response | tuple[str, int] | str:
     password = request.form.get("password") or ""
     form = SimpleNamespace(email=_Field(email), password=_Field())
 
-    # По контракту K8 не раскрываем, существует ли email в базе
     user = db.session.execute(db.select(User).where(User.email == email)).scalar_one_or_none() if email else None
-    if user is None or not password or not check_password_hash(user.password_hash, password):
+    password_hash = user.password_hash if user is not None else _DUMMY_PASSWORD_HASH
+    password_ok = bool(password) and check_password_hash(password_hash, password)
+    if user is None or not password_ok:
         return (
             render_template(
                 "auth/login.html",

@@ -3,7 +3,6 @@
 
 {% set url_val = invite_url if invite_url is defined and invite_url else '' %}
 {% set is_active = (invite_active if invite_active is defined else False) or (url_val != '') %}
-{% set code_val = invite_code if invite_code is defined and invite_code else '' %}
 {% set expires_val = invite_expires_at if invite_expires_at is defined and invite_expires_at else '' %}
 {% set inv_error = invite_error if invite_error is defined and invite_error else None %}
 {% set can_manage = group_status is not defined or group_status in (None, '', 'OPEN') %}
@@ -40,8 +39,7 @@
   </div>
 
   <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[var(--ink-muted)]">
-    <span>Код: <strong class="tabular-nums text-[var(--ink)]">{{ code_val if code_val else '—' }}</strong></span>
-    <span>До: <strong class="tabular-nums text-[var(--ink)]">{{ expires_val if expires_val else '—' }}</strong></span>
+    <span>Действует до: <strong class="tabular-nums text-[var(--ink)]">{{ expires_val if expires_val else '—' }}</strong></span>
   </div>
 
   <div class="mt-auto flex flex-wrap items-center gap-2.5 pt-2">

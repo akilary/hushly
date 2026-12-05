@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
-{% from "partials/components.html" import alert, field_input %}
+{% from "partials/components.html" import alert %}
 
 {% set active_nav = 'join' %}
 {% set page_crumb = 'Вступление' %}
+{% set is_auth = current_user is defined and current_user and current_user.is_authenticated %}
 {% set grp = group if group is defined and group else {} %}
 {% set grp_name = grp.get('name') %}
 {% set grp_budget = grp.get('budget') %}
 {% set grp_exchange_at = grp.get('exchange_at') %}
+{% set target_action = join_action if join_action is defined and join_action else '/join/empty' %}
 
 {% block title %}Вступление в группу — Hushly{% endblock %}
 {% block doc_width %}n-doc-narrow{% endblock %}
@@ -27,7 +29,7 @@
 
   <section class="n-card flex flex-col gap-5 p-6 sm:p-7" aria-labelledby="join-summary-heading">
     <h2 id="join-summary-heading" class="text-base font-semibold">
-      {{ grp_name if grp_name else 'Приглашение ещё не выбрано' }}
+      {{ grp_name if grp_name else 'Приглашение не найдено' }}
     </h2>
 
     <dl class="n-props">
@@ -42,27 +44,21 @@
     </dl>
 
     {% if grp_name %}
-      <form method="post" action="{{ join_action if join_action is defined else '/join/empty' }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-        <button type="submit" class="n-btn n-btn-primary w-full">Вступить в группу</button>
-      </form>
+      {% if is_auth %}
+        <form method="post" action="{{ target_action }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+          <button type="submit" class="n-btn n-btn-primary w-full">Вступить в группу</button>
+        </form>
+      {% else %}
+        <div class="flex flex-col gap-2.5">
+          <a href="/login?next={{ target_action }}" class="n-btn n-btn-primary w-full">Войти, чтобы вступить</a>
+          <a href="/register" class="n-btn n-btn-secondary w-full">Создать аккаунт</a>
+        </div>
+      {% endif %}
     {% else %}
-      <form method="get" action="{{ lookup_action if lookup_action is defined else '/join/empty' }}" class="flex flex-col gap-4">
-        {{ field_input(
-          id='invite-code-input',
-          name='token',
-          label='Код приглашения',
-          type='text',
-          value='',
-          hint='Вставьте код от организатора или перейдите по прямой ссылке.',
-          required=True,
-          spellcheck='false',
-          enterkeyhint='done',
-          placeholder='Введите код приглашения',
-          client_error_text='Введите код приглашения.'
-        ) }}
-        <button type="submit" class="n-btn n-btn-primary w-full">Проверить приглашение</button>
-      </form>
+      <p class="text-sm text-[var(--ink-secondary)]">
+        Вступление доступно только по прямой ссылке-приглашению от организатора группы.
+      </p>
     {% endif %}
   </section>
 

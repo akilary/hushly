@@ -1,0 +1,458 @@
+from __future__ import annotations
+
+import hashlib
+import re
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from flask import Flask
+from flask.testing import FlaskClient
+from sqlalchemy import event
+from werkzeug.test import TestResponse
+
+from app.extensions import db
+from app.models import Group, Invitation, Membership, utc_now
+from app.routes.groups import register_groups
+
+CSRF_META_RE = re.compile(r'<meta name="csrf-token" content="([^"]+)">')
+JOIN_TOKEN_RE = re.compile(r"/join/([A-Za-z0-9_-]+)")
+
+
+@pytest.fixture
+def groups_app(app: Flask) -> Iterator[Flask]:
+    """Регистрирует маршруты групп и создаёт таблицы в тестовой БД"""
+    register_groups(app)
+    with app.app_context():
+        event.listen(db.engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
+        db.create_all()
+    yield app
+
+
+def _csrf_token(client: FlaskClient, path: str = "/login") -> str:
+    """Извлекает CSRF-токен из мета-тега указанной страницы"""
+    resp = client.get(path)
+    assert resp.status_code == 200
+    match = CSRF_META_RE.search(resp.get_data(as_text=True))
+    assert match is not None
+    return match.group(1)
+
+
+def _register_user(client: FlaskClient, *, name: str, email: str, password: str = "Password123!") -> None:
+    """Регистрирует пользователя и открывает его сессию в тестовом клиенте"""
+    token = _csrf_token(client, "/register")
+    resp = client.post(
+        "/register",
+        data={"csrf_token": token, "name": name, "email": email, "password": password},
+    )
+    assert resp.status_code == 302
+
+
+def _create_group(
+    client: FlaskClient,
+    *,
+    name: str = "Команда разработки",
+    budget: str = "10000",
+    draw_at: str = "2026-12-20T18:00",
+    exchange_at: str = "2026-12-28T19:00",
+    auto_draw: bool = False,
+) -> TestResponse:
+    """Отправляет форму создания группы с валидным CSRF-токеном"""
+    token = _csrf_token(client, "/groups/new")
+    data = {
+        "csrf_token": token,
+        "name": name,
+        "budget": budget,
+        "draw_at": draw_at,
+        "exchange_at": exchange_at,
+    }
+    if auto_draw:
+        data["auto_draw"] = "1"
+    return client.post("/groups/new", data=data)
+
+
+def _extract_group_id(resp: TestResponse) -> uuid.UUID:
+    """Извлекает UUID созданной группы из заголовка Location"""
+    assert resp.status_code == 302
+    location = resp.headers["Location"]
+    return uuid.UUID(location.rstrip("/").split("/")[-1])
+
+
+def _issue_invite(client: FlaskClient, group_id: uuid.UUID) -> tuple[TestResponse, str]:
+    """Выпускает ссылку-приглашение и возвращает ответ вместе с токеном"""
+    token = _csrf_token(client, f"/groups/{group_id}")
+    resp = client.post(f"/groups/{group_id}/invite", data={"csrf_token": token})
+    assert resp.status_code == 200
+    match = JOIN_TOKEN_RE.search(resp.get_data(as_text=True))
+    assert match is not None
+    return resp, match.group(1)
+
+
+def test_create_group_assigns_organizer_and_renders_index_and_detail(groups_app: Flask) -> None:
+    """Проверяет создание группы, роль организатора и отображение списка и карточки группы"""
+    client = groups_app.test_client()
+    _register_user(client, name="Алиса", email="alice@example.test")
+
+    resp = _create_group(client, name="  Отдел продукта  ", budget="10000", auto_draw=True)
+    group_id = _extract_group_id(resp)
+
+    with groups_app.app_context():
+        group = db.session.get(Group, group_id)
+        assert group is not None
+        assert group.name == "Отдел продукта"
+        assert group.budget == Decimal("10000.00")
+        assert group.auto_draw is True
+        assert group.status == "OPEN"
+        memberships = db.session.execute(
+            db.select(Membership).where(Membership.group_id == group_id)
+        ).scalars().all()
+        assert len(memberships) == 1
+        assert memberships[0].role == "organizer"
+        assert memberships[0].status == "active"
+
+    index_resp = client.get("/groups")
+    assert index_resp.status_code == 200
+    index_html = index_resp.get_data(as_text=True)
+    assert "Отдел продукта" in index_html
+    assert "Организатор" in index_html
+    assert f"/groups/{group_id}" in index_html
+
+    detail_resp = client.get(f"/groups/{group_id}")
+    assert detail_resp.status_code == 200
+    detail_html = detail_resp.get_data(as_text=True)
+    assert "Отдел продукта" in detail_html
+    assert "10 000 KZT" in detail_html
+    assert "20.12.2026, 18:00" in detail_html
+    assert "28.12.2026, 19:00" in detail_html
+    assert "Алиса" in detail_html
+    assert "Создать ссылку" in detail_html
+
+
+@pytest.mark.parametrize(
+    "name, budget, draw_at, exchange_at",
+    [
+        ("", "5000", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("   ", "5000", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("А" * 121, "5000", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "abc", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "0", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "-500", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "NaN", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "Infinity", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "-Infinity", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "10000000000", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "10.001", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "0.001", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "100_000", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "5000", "", "2026-12-28T19:00"),
+        ("Группа", "5000", "2026-12-20", "2026-12-28T19:00"),
+        ("Группа", "5000", "not-a-date", "2026-12-28T19:00"),
+        ("Группа", "5000", "2026-12-20T18:00", ""),
+        ("Группа", "5000", "2026-12-20T18:00", "2026-12-20T18:00"),
+        ("Группа", "5000", "2026-12-28T19:00", "2026-12-20T18:00"),
+    ],
+)
+def test_create_group_validation_returns_422(
+    groups_app: Flask,
+    name: str,
+    budget: str,
+    draw_at: str,
+    exchange_at: str,
+) -> None:
+    """Проверяет возврат 422 при невалидных параметрах новой группы"""
+    client = groups_app.test_client()
+    _register_user(client, name="Алиса", email="alice@example.test")
+
+    resp = _create_group(client, name=name, budget=budget, draw_at=draw_at, exchange_at=exchange_at)
+    assert resp.status_code == 422
+
+    with groups_app.app_context():
+        assert db.session.execute(db.select(Group)).scalars().all() == []
+
+
+@pytest.mark.parametrize("budget_raw, expected", [("0.01", Decimal("0.01")), ("5 000.50", Decimal("5000.50")), ("9999999999.99", Decimal("9999999999.99"))])
+def test_create_group_accepts_boundary_budgets(groups_app: Flask, budget_raw: str, expected: Decimal) -> None:
+    """Проверяет допустимые граничные значения бюджета по модели Group"""
+    client = groups_app.test_client()
+    _register_user(client, name="Алиса", email="alice@example.test")
+
+    group_id = _extract_group_id(_create_group(client, budget=budget_raw))
+    with groups_app.app_context():
+        group = db.session.get(Group, group_id)
+        assert group is not None
+        assert group.budget == expected
+
+
+def test_invite_stores_only_hash_and_regeneration_revokes_previous(groups_app: Flask) -> None:
+    """Проверяет хранение только SHA-256 хеша токена и отзыв старой ссылки при перевыпуске"""
+    organizer = groups_app.test_client()
+    guest = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+
+    group_id = _extract_group_id(_create_group(organizer))
+    resp1, token1 = _issue_invite(organizer, group_id)
+    assert "Обновить ссылку" in resp1.get_data(as_text=True)
+
+    expected_hash1 = hashlib.sha256(token1.encode("utf-8")).hexdigest()
+    with groups_app.app_context():
+        invites = db.session.execute(db.select(Invitation).where(Invitation.group_id == group_id)).scalars().all()
+        assert len(invites) == 1
+        assert invites[0].token_hash == expected_hash1
+        assert len(invites[0].token_hash) == 64
+        assert invites[0].token_hash != token1
+        assert invites[0].active is True
+
+    # При обычной загрузке страницы группы сырой токен не раскрывается повторно
+    detail_html = organizer.get(f"/groups/{group_id}").get_data(as_text=True)
+    assert "Активно" in detail_html
+    assert token1 not in detail_html
+
+    _, token2 = _issue_invite(organizer, group_id)
+    assert token2 != token1
+
+    with groups_app.app_context():
+        old_inv = db.session.execute(
+            db.select(Invitation).where(Invitation.token_hash == expected_hash1)
+        ).scalar_one()
+        new_inv = db.session.execute(
+            db.select(Invitation).where(Invitation.token_hash == hashlib.sha256(token2.encode("utf-8")).hexdigest())
+        ).scalar_one()
+        assert old_inv.active is False
+        assert new_inv.active is True
+
+    assert guest.get(f"/join/{token1}").status_code == 404
+    assert guest.get(f"/join/{token2}").status_code == 200
+
+
+def test_revoke_invite_deactivates_active_link(groups_app: Flask) -> None:
+    """Проверяет отзыв действующей ссылки-приглашения"""
+    organizer = groups_app.test_client()
+    member = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+    _register_user(member, name="Борис", email="boris@example.test")
+
+    group_id = _extract_group_id(_create_group(organizer))
+    _, invite_token = _issue_invite(organizer, group_id)
+    assert member.get(f"/join/{invite_token}").status_code == 200
+
+    csrf = _csrf_token(organizer, f"/groups/{group_id}")
+    revoke_resp = organizer.post(f"/groups/{group_id}/invite/revoke", data={"csrf_token": csrf})
+    assert revoke_resp.status_code == 200
+    assert "Не создано" in revoke_resp.get_data(as_text=True)
+
+    assert member.get(f"/join/{invite_token}").status_code == 404
+    member_csrf = _csrf_token(member, "/groups")
+    assert member.post(f"/join/{invite_token}", data={"csrf_token": member_csrf}).status_code == 404
+
+
+def test_two_accounts_in_one_group_one_in_two_and_idempotent_rejoin(groups_app: Flask) -> None:
+    """Проверяет участие в двух группах, состав участников и повторное вступление без дубликата"""
+    organizer = groups_app.test_client()
+    member = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+    _register_user(member, name="Борис", email="boris@example.test")
+
+    g1 = _extract_group_id(_create_group(organizer, name="Команда А", budget="5000"))
+    g2 = _extract_group_id(_create_group(organizer, name="Команда Б", budget="15000"))
+    _, tok1 = _issue_invite(organizer, g1)
+    _, tok2 = _issue_invite(organizer, g2)
+
+    csrf_m = _csrf_token(member, f"/join/{tok1}")
+    join1 = member.post(f"/join/{tok1}", data={"csrf_token": csrf_m})
+    assert join1.status_code == 302
+    assert join1.headers["Location"].endswith(f"/groups/{g1}")
+
+    csrf_m2 = _csrf_token(member, f"/join/{tok2}")
+    join2 = member.post(f"/join/{tok2}", data={"csrf_token": csrf_m2})
+    assert join2.status_code == 302
+    assert join2.headers["Location"].endswith(f"/groups/{g2}")
+
+    # Повторное вступление участником и организатором перенаправляет без дубликата
+    rejoin_member = member.post(f"/join/{tok1}", data={"csrf_token": csrf_m})
+    assert rejoin_member.status_code == 302
+    assert rejoin_member.headers["Location"].endswith(f"/groups/{g1}")
+
+    csrf_org = _csrf_token(organizer, f"/join/{tok1}")
+    rejoin_org = organizer.post(f"/join/{tok1}", data={"csrf_token": csrf_org})
+    assert rejoin_org.status_code == 302
+    assert rejoin_org.headers["Location"].endswith(f"/groups/{g1}")
+
+    with groups_app.app_context():
+        g1_members = db.session.execute(
+            db.select(Membership).where(Membership.group_id == g1)
+        ).scalars().all()
+        assert len(g1_members) == 2
+        assert sorted(m.role for m in g1_members) == ["member", "organizer"]
+
+    member_groups_html = member.get("/groups").get_data(as_text=True)
+    assert "Команда А" in member_groups_html
+    assert "Команда Б" in member_groups_html
+
+    member_detail_html = member.get(f"/groups/{g1}").get_data(as_text=True)
+    assert "Алиса" in member_detail_html
+    assert "Борис" in member_detail_html
+    assert "alice@example.test" not in member_detail_html
+    assert "Создать ссылку" not in member_detail_html
+    assert "Запустить жеребьёвку" not in member_detail_html
+
+
+def test_access_control_outsider_404_and_member_403(groups_app: Flask) -> None:
+    """Проверяет 404 посторонним и 403 обычному участнику на действиях организатора"""
+    organizer = groups_app.test_client()
+    member = groups_app.test_client()
+    outsider = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+    _register_user(member, name="Борис", email="boris@example.test")
+    _register_user(outsider, name="Виктор", email="viktor@example.test")
+
+    group_id = _extract_group_id(_create_group(organizer))
+    _, invite_token = _issue_invite(organizer, group_id)
+
+    csrf_member = _csrf_token(member, f"/join/{invite_token}")
+    assert member.post(f"/join/{invite_token}", data={"csrf_token": csrf_member}).status_code == 302
+
+    csrf_outsider = _csrf_token(outsider, "/groups")
+    assert outsider.get(f"/groups/{group_id}").status_code == 404
+    assert outsider.get(f"/groups/{uuid.uuid4()}").status_code == 404
+    assert outsider.post(f"/groups/{group_id}/invite", data={"csrf_token": csrf_outsider}).status_code == 404
+    assert outsider.post(f"/groups/{group_id}/invite/revoke", data={"csrf_token": csrf_outsider}).status_code == 404
+
+    assert member.get(f"/groups/{group_id}").status_code == 200
+    assert member.post(f"/groups/{group_id}/invite", data={"csrf_token": csrf_member}).status_code == 403
+    assert member.post(f"/groups/{group_id}/invite/revoke", data={"csrf_token": csrf_member}).status_code == 403
+
+
+def test_expired_and_unknown_invites_return_404(groups_app: Flask) -> None:
+    """Проверяет 404 для неизвестной и истекшей ссылки-приглашения"""
+    organizer = groups_app.test_client()
+    member = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+    _register_user(member, name="Борис", email="boris@example.test")
+
+    group_id = _extract_group_id(_create_group(organizer))
+    _, invite_token = _issue_invite(organizer, group_id)
+
+    member_csrf = _csrf_token(member, "/groups")
+    assert member.get("/join/unknown-token-123").status_code == 404
+    assert member.post("/join/unknown-token-123", data={"csrf_token": member_csrf}).status_code == 404
+
+    with groups_app.app_context():
+        inv = db.session.execute(db.select(Invitation).where(Invitation.group_id == group_id)).scalar_one()
+        inv.expires_at = utc_now() - timedelta(minutes=1)
+        db.session.commit()
+
+    assert member.get(f"/join/{invite_token}").status_code == 404
+    assert member.post(f"/join/{invite_token}", data={"csrf_token": member_csrf}).status_code == 404
+    assert "Не создано" in organizer.get(f"/groups/{group_id}").get_data(as_text=True)
+
+
+def test_non_open_group_blocks_invite_and_join_with_409(groups_app: Flask) -> None:
+    """Проверяет 409 при управлении приглашением и вступлении в группу не в статусе OPEN"""
+    organizer = groups_app.test_client()
+    member = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+    _register_user(member, name="Борис", email="boris@example.test")
+
+    group_id = _extract_group_id(_create_group(organizer))
+    _, invite_token = _issue_invite(organizer, group_id)
+
+    with groups_app.app_context():
+        group = db.session.get(Group, group_id)
+        assert group is not None
+        group.status = "DRAWN"
+        db.session.commit()
+
+    org_csrf = _csrf_token(organizer, f"/groups/{group_id}")
+    assert organizer.post(f"/groups/{group_id}/invite", data={"csrf_token": org_csrf}).status_code == 409
+    assert organizer.post(f"/groups/{group_id}/invite/revoke", data={"csrf_token": org_csrf}).status_code == 409
+
+    member_csrf = _csrf_token(member, "/groups")
+    join_get = member.get(f"/join/{invite_token}")
+    assert join_get.status_code == 409
+    assert "Вступить в группу" not in join_get.get_data(as_text=True)
+
+    join_post = member.post(f"/join/{invite_token}", data={"csrf_token": member_csrf})
+    assert join_post.status_code == 409
+
+    with groups_app.app_context():
+        assert len(db.session.execute(db.select(Membership).where(Membership.group_id == group_id)).scalars().all()) == 1
+
+
+def test_join_preview_for_guest_and_unauthenticated_access(groups_app: Flask) -> None:
+    """Проверяет предпросмотр приглашения для гостя и защиту маршрутов групп без сессии"""
+    organizer = groups_app.test_client()
+    guest = groups_app.test_client()
+    _register_user(organizer, name="Алиса", email="alice@example.test")
+
+    group_id = _extract_group_id(_create_group(organizer, name="Тайный обмен", budget="7500"))
+    _, invite_token = _issue_invite(organizer, group_id)
+
+    preview = guest.get(f"/join/{invite_token}")
+    assert preview.status_code == 200
+    preview_html = preview.get_data(as_text=True)
+    assert "Тайный обмен" in preview_html
+    assert "7 500 KZT" in preview_html
+    assert f"/login?next=/join/{invite_token}" in preview_html
+    assert "Вступить в группу" not in preview_html
+
+    guest_csrf = _csrf_token(guest, f"/join/{invite_token}")
+    post_browser = guest.post(f"/join/{invite_token}", data={"csrf_token": guest_csrf})
+    assert post_browser.status_code == 302
+    assert "/login" in post_browser.headers["Location"]
+
+    post_htmx = guest.post(
+        f"/join/{invite_token}",
+        data={"csrf_token": guest_csrf},
+        headers={"HX-Request": "true"},
+    )
+    assert post_htmx.status_code == 401
+    assert "/login" in post_htmx.headers["HX-Redirect"]
+
+    for path in ("/groups", "/groups/new", f"/groups/{group_id}"):
+        browser_resp = guest.get(path)
+        assert browser_resp.status_code == 302
+        assert "/login" in browser_resp.headers["Location"]
+
+        htmx_resp = guest.get(path, headers={"HX-Request": "true"})
+        assert htmx_resp.status_code == 401
+        assert "/login" in htmx_resp.headers["HX-Redirect"]
+
+
+def test_csrf_enforced_on_group_post_routes(groups_app: Flask) -> None:
+    """Проверяет обязательность CSRF-токена на всех изменяющих маршрутах групп"""
+    client = groups_app.test_client()
+    _register_user(client, name="Алиса", email="alice@example.test")
+    group_id = _extract_group_id(_create_group(client))
+    _, invite_token = _issue_invite(client, group_id)
+
+    assert client.post("/groups/new", data={"name": "Без CSRF"}).status_code == 400
+    assert client.post(f"/groups/{group_id}/invite").status_code == 400
+    assert client.post(f"/groups/{group_id}/invite/revoke").status_code == 400
+    assert client.post(f"/join/{invite_token}").status_code == 400
+
+
+def test_groups_list_order_and_anonymized_member_rendering(groups_app: Flask) -> None:
+    """Проверяет сортировку групп от новых к старым и отображение обезличенного участника"""
+    client = groups_app.test_client()
+    _register_user(client, name="Алиса", email="alice@example.test")
+
+    old_id = _extract_group_id(_create_group(client, name="Старая группа"))
+    new_id = _extract_group_id(_create_group(client, name="Новая группа"))
+
+    with groups_app.app_context():
+        old_group = db.session.get(Group, old_id)
+        new_group = db.session.get(Group, new_id)
+        assert old_group is not None and new_group is not None
+        old_group.created_at = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+        new_group.created_at = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
+        db.session.add(Membership(group_id=new_id, user_id=None, role="member", status="active"))
+        db.session.commit()
+
+    index_html = client.get("/groups").get_data(as_text=True)
+    assert index_html.index("Новая группа") < index_html.index("Старая группа")
+
+    detail_html = client.get(f"/groups/{new_id}").get_data(as_text=True)
+    assert "Удалённый участник" in detail_html

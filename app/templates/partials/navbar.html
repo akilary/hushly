@@ -60,11 +60,6 @@
           </a>
         </li>
         <li>
-          <a href="/join/empty" class="n-side-link" {% if page == 'join' %}aria-current="page"{% endif %}>
-            <span class="inline-flex items-center gap-2.5">{{ icon('link', 16) }}<span>Войти по коду</span></span>
-          </a>
-        </li>
-        <li>
           <a href="/notifications" class="n-side-link" {% if page == 'notifications' %}aria-current="page"{% endif %}>
             <span class="inline-flex items-center gap-2.5">{{ icon('bell', 16) }}<span>Уведомления</span></span>
             <span class="n-side-counter" aria-label="Непрочитанных: {{ unread_total }}">{{ unread_total }}</span>

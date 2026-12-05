@@ -103,7 +103,6 @@ def create_preview_app() -> Flask:
             exclusions=[],
             progress=None,
             invite_url="",
-            invite_code="",
             invite_expires_at="",
         )
 

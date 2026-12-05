@@ -21,7 +21,6 @@
     </div>
 
     <div class="flex shrink-0 flex-wrap items-center gap-2.5">
-      {{ button('Войти по коду', variant='secondary', href='/join/empty') }}
       {{ button('Новая группа', variant='primary', href='/groups/new', icon_name='plus') }}
     </div>
   </div>
@@ -80,12 +79,10 @@
     {% else %}
       {{ empty_state(
         title='Групп пока нет',
-        description='Создайте первую группу обмена с бюджетом в KZT и датами жеребьёвки, или вступите в уже созданную по приглашению организатора.',
+        description='Создайте первую группу обмена с бюджетом в KZT и датами жеребьёвки, или перейдите по ссылке-приглашению от организатора.',
         icon_name='gift',
         primary_label='Создать группу',
-        primary_href='/groups/new',
-        secondary_label='Войти по приглашению',
-        secondary_href='/join/empty'
+        primary_href='/groups/new'
       ) }}
     {% endif %}
   </section>
