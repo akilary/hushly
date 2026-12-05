@@ -1,5 +1,3 @@
-"""Интеграционные тесты контракта K5 и готовности шаблонов S1-B с create_app()."""
-
 from __future__ import annotations
 
 import re
@@ -33,7 +31,7 @@ def _field(data: str = "", errors: list[str] | None = None) -> SimpleNamespace:
     return SimpleNamespace(data=data, errors=errors or [])
 
 
-def test_base_html_renders_in_create_app_with_blocks_flash_user_and_csrf(app, client):
+def test_base_html_in_create_app(app, client):
     @app.get("/_test/k5-base")
     def k5_base():
         flash("Проверка flash-сообщения", "success")
@@ -48,19 +46,16 @@ def test_base_html_renders_in_create_app_with_blocks_flash_user_and_csrf(app, cl
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
-    # Обязательные блоки base.html (title, content, scripts) и flash
     assert "<title>Проверка K5 — Hushly</title>" in html
     assert "<h1>Интеграция K5</h1>" in html
     assert "data-k5-extra-script" in html
     assert "Проверка flash-сообщения" in html
 
-    # Реальный токен Flask-WTF CSRF и анонимный current_user из S0-A
     match = CSRF_META_RE.search(html)
     assert match is not None and len(match.group(1)) > 20
     assert 'href="/login"' in html
     assert 'href="/register"' in html
 
-    # Локальная статика без CDN
     assert "/static/css/app.css" in html
     assert "/static/vendor/htmx.min.js" in html
     assert "/static/vendor/flatpickr/flatpickr.min.js" in html
@@ -70,7 +65,7 @@ def test_base_html_renders_in_create_app_with_blocks_flash_user_and_csrf(app, cl
 
 
 @pytest.mark.parametrize("template_name", ALL_TEMPLATES)
-def test_all_templates_render_cleanly_in_create_app(app, template_name):
+def test_templates_render_in_create_app(app, template_name):
     with app.test_request_context("/"):
         html = render_template(template_name)
 
@@ -92,13 +87,13 @@ def test_all_templates_render_cleanly_in_create_app(app, template_name):
         "/static/images/hushly-mark.svg",
     ],
 )
-def test_local_static_assets_are_served_by_create_app(client, asset_path):
+def test_static_assets_served(client, asset_path):
     with client.get(asset_path) as resp:
         assert resp.status_code == 200
         assert len(resp.data) > 100
 
 
-def test_real_flask_wtf_csrf_validates_x_csrftoken_from_base_meta(app, client):
+def test_csrf_header_from_base_meta(app, client):
     @app.get("/_test/csrf-form")
     def csrf_form():
         return render_template("auth/login.html")
@@ -109,21 +104,16 @@ def test_real_flask_wtf_csrf_validates_x_csrftoken_from_base_meta(app, client):
 
     page_resp = client.get("/_test/csrf-form")
     assert page_resp.status_code == 200
-    match = CSRF_META_RE.search(page_resp.get_data(as_text=True))
-    assert match is not None
-    csrf_token = match.group(1)
+    token = CSRF_META_RE.search(page_resp.get_data(as_text=True)).group(1)
 
-    # Без токена реальный CSRFProtect отклоняет POST (400)
-    rejected = client.post("/_test/csrf-submit")
-    assert rejected.status_code == 400
+    assert client.post("/_test/csrf-submit").status_code == 400
 
-    # С заголовком X-CSRFToken (как отправляет app.js для HTMX) запрос проходит
-    accepted = client.post("/_test/csrf-submit", headers={"X-CSRFToken": csrf_token})
+    accepted = client.post("/_test/csrf-submit", headers={"X-CSRFToken": token})
     assert accepted.status_code == 200
     assert accepted.get_data(as_text=True) == "accepted"
 
 
-def test_htmx_401_409_422_responses_work_with_real_csrf(app, client):
+def test_htmx_error_statuses_with_csrf(app, client):
     @app.get("/_test/htmx-page")
     def htmx_page():
         return render_template("groups/detail.html")
@@ -143,21 +133,16 @@ def test_htmx_401_409_422_responses_work_with_real_csrf(app, client):
     r401 = client.post("/_test/htmx-status/401", headers=headers)
     assert r401.status_code == 401
     assert r401.headers.get("HX-Redirect") == "/login"
+    assert client.post("/_test/htmx-status/409", headers=headers).status_code == 409
+    assert client.post("/_test/htmx-status/422", headers=headers).status_code == 422
 
-    r409 = client.post("/_test/htmx-status/409", headers=headers)
-    assert r409.status_code == 409
-
-    r422 = client.post("/_test/htmx-status/422", headers=headers)
-    assert r422.status_code == 422
-
-    # Клиентский скрипт app.js настроен на 401/409/422 и безопасный относительный редирект
     js_src = (ROOT_DIR / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'headers["X-CSRFToken"]' in js_src
     assert "status === 409 || status === 422" in js_src
     assert 'redirectUrl.startsWith("/") && !redirectUrl.startsWith("//")' in js_src
 
 
-def test_s1_b_auth_templates_support_k8_fields_and_422_errors(app):
+def test_auth_templates_k8_errors(app):
     with app.test_request_context("/register"):
         reg_html = render_template(
             "auth/register.html",
@@ -204,7 +189,7 @@ def test_s1_b_auth_templates_support_k8_fields_and_422_errors(app):
     assert "Проверьте данные профиля." in profile_html
 
 
-def test_invite_fragment_supports_token_hash_only_active_state(app):
+def test_invite_fragment_active_without_raw_url(app):
     with app.test_request_context("/groups/empty"):
         html = render_template(
             "groups/_invite.html",

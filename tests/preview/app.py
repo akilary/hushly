@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from flask import Flask, Response, make_response, render_template, request
+from flask import Flask, Response, make_response, redirect, render_template, request
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 APP_TEMPLATES_DIR = ROOT_DIR / "app" / "templates"
@@ -31,7 +30,6 @@ def _preview_group_urls() -> dict[str, str]:
 
 
 def create_preview_app() -> Flask:
-    """Thin standalone preview runner over production app/templates without create_app or DB."""
     app = Flask(
         __name__,
         template_folder=str(APP_TEMPLATES_DIR),
@@ -63,9 +61,7 @@ def create_preview_app() -> Flask:
 
     @app.post("/logout")
     def logout() -> Response:
-        resp = make_response("", 302)
-        resp.headers["Location"] = "/login"
-        return resp
+        return redirect("/login")
 
     @app.route("/profile", methods=["GET", "POST"])
     def profile() -> str:
@@ -73,9 +69,7 @@ def create_preview_app() -> Flask:
 
     @app.post("/profile/delete")
     def profile_delete() -> Response:
-        resp = make_response("", 302)
-        resp.headers["Location"] = "/login"
-        return resp
+        return redirect("/login")
 
     @app.get("/groups")
     def groups_index() -> str:
@@ -185,29 +179,17 @@ def create_preview_app() -> Flask:
             return resp
 
         if header_token != PREVIEW_CSRF_TOKEN:
-            html = (
-                '<div class="n-alert n-alert-error" role="alert">'
-                "<div><strong>Ошибка CSRF:</strong> заголовок X-CSRFToken не передан.</div>"
-                "</div>"
-            )
-            return make_response(html, 422)
-
+            return _alert_response("Ошибка CSRF:", "заголовок X-CSRFToken не передан.", 422)
         if mode == "409":
-            html = (
-                '<div class="n-alert n-alert-warning" role="status">'
-                "<div><strong>409 Conflict:</strong> заголовок X-CSRFToken принят.</div>"
-                "</div>"
-            )
-            return make_response(html, 409)
-
-        html = (
-            '<div class="n-alert n-alert-error" role="alert">'
-            "<div><strong>422 Unprocessable Entity:</strong> заголовок X-CSRFToken принят.</div>"
-            "</div>"
-        )
-        return make_response(html, 422)
+            return _alert_response("409 Conflict:", "заголовок X-CSRFToken принят.", 409, "warning", "status")
+        return _alert_response("422 Unprocessable Entity:", "заголовок X-CSRFToken принят.", 422)
 
     return app
+
+
+def _alert_response(title: str, text: str, status: int, variant: str = "error", role: str = "alert") -> Response:
+    html = f'<div class="n-alert n-alert-{variant}" role="{role}"><div><strong>{title}</strong> {text}</div></div>'
+    return make_response(html, status)
 
 
 app = create_preview_app()
