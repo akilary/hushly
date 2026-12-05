@@ -79,9 +79,14 @@
             </p>
 
             <div class="flex flex-wrap items-center gap-3 pt-2">
-              {{ button('Создать аккаунт', variant='primary', href='/register', icon_name='arrow-right') }}
-              {{ button('Войти', variant='secondary', href='/login') }}
-              <a href="/groups" class="n-btn n-btn-ghost">Перейти к группам</a>
+              {% if is_auth %}
+                {{ button('Создать группу', variant='primary', href='/groups/new', icon_name='arrow-right') }}
+                {{ button('Мои группы', variant='secondary', href='/groups') }}
+              {% else %}
+                {{ button('Создать аккаунт', variant='primary', href='/register', icon_name='arrow-right') }}
+                {{ button('Войти', variant='secondary', href='/login') }}
+                <a href="/groups" class="n-btn n-btn-ghost">Перейти к группам</a>
+              {% endif %}
             </div>
           </div>
 
@@ -317,8 +322,13 @@
             </p>
           </div>
           <div class="flex shrink-0 flex-wrap items-center gap-3">
-            {{ button('Создать аккаунт', variant='primary', href='/register') }}
-            {{ button('Войти', variant='secondary', href='/login') }}
+            {% if is_auth %}
+              {{ button('Создать группу', variant='primary', href='/groups/new') }}
+              {{ button('Мои группы', variant='secondary', href='/groups') }}
+            {% else %}
+              {{ button('Создать аккаунт', variant='primary', href='/register') }}
+              {{ button('Войти', variant='secondary', href='/login') }}
+            {% endif %}
           </div>
         </div>
       </div>
