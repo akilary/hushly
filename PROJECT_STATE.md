@@ -2,7 +2,7 @@
 
 Единый общий источник оперативного контекста для двух разработчиков и их ИИ-агентов. Самодостаточен: локальные документы нужны только для углубленной проверки. Официальное ТЗ и подтвержденные уточнения организаторов имеют приоритет над этим файлом.
 
-Обновлено: 05.12.2026, Sprint 1 (A / Claude Code): REF-01 и S1-A завершены и объединены с S1-B; авторизация подключена в фабрике (`21dce63`; `pytest --integration`: 262 passed).
+Обновлено: 05.12.2026, Sprint 2 (B / Antigravity): S2-B (группы, приглашения, членство), timing-правка `/login` и очистка UI по CTR-04 влиты в `main` (`6349f70`; `pytest`: 263 passed, 32 skipped); статус S2-B — REVIEW.
 
 Метки решений: **[УТВ]** утверждено командой · **[ПРЕДЛ]** предложение · **[ОТКР]** открытый вопрос.
 
@@ -161,7 +161,7 @@ A — автор всех изменений моделей и единстве�
 | S1-A | Алгоритм Куна и тесты | A / Claude Code; проверка Codex | P0 | DONE | выполнено | выполнено (`461e7ce`, в `main`) | S2-A |
 | REF-01 | Очистка backend-кода и комментариев | A / Claude Code; проверка Codex | P1 | DONE | выполнено | выполнено (`f323718`, в `main`) | — |
 | S1-B | Регистрация, вход, сессии, профиль | B / Antigravity | P0 | REVIEW | выполнено (`feat/s1-b-auth` влита в `main`) | `register_auth(app)` подключен (`21dce63`); остаются ревью A, подтверждение B и приемка | интеграция S2-B |
-| S2-B | Группы, приглашения, членство | B / Antigravity | P0 | BACKLOG | выполнено (CTR-04 DONE) | S1-M, S1-B; авторежим — S2-A | S2-A, S3-B, S4-B |
+| S2-B | Группы, приглашения, членство | B / Antigravity | P0 | REVIEW | выполнено (`feat/s2-b-groups` влита в `main`, `6349f70`) | подключить `groups.register_groups(app)` в `app/routes/__init__.py`, подтвердить `/invite/revoke`, ревью A; авторежим — S2-A | S2-A, S3-B, S4-B |
 
 **S0-A** — файлы: `requirements.txt`, `.env.example`, `app/__init__.py`, `app/config.py`, `app/extensions.py`, `app/routes/`, `run.py`, `migrations/`, `pytest.ini`, `tests/`, `README.md`. Не входят: модели, алгоритм, `worker.py`, шаблоны, стили.
 Порядок: ветка → зависимости → конфигурация → расширения и фабрика → health → тесты → `flask db init` → README → проверка Codex.
@@ -230,11 +230,11 @@ A — автор всех изменений моделей и единстве�
 - Ветки: `feat/s0-a-foundation`, `feat/s1-m-models`, `feat/s1-a-draw-algorithm` (влиты в `main`).
 
 ### Разработчик B
-- Задачи: S0-B — REVIEW (в `main`, `b009475`). S1-B — REVIEW (в `main`, `d61ab37`): реализованы `app/routes/auth.py` (`/register`, `/login`, `/logout`, `/profile`, `register_auth(app)`) и `tests/test_auth.py` (20 тестов по K6–K8); очищены лишние комментарии в UI-файлах и добавлены аннотации сигнатур и короткие docstrings в 5 Python-модулях B.
-- Ветки: `feat/s0-b-ui`, `feat/s1-b-auth` (`63c5089`, `c35e011`, `ef9e4e9` → merge `d61ab37` в `main`).
-- Файлы: `app/routes/auth.py`, `tests/test_auth.py`, `app/templates/` (`base.html`, `landing.html`, `partials/`, `auth/`, `groups/`, `wishlist/`, `draw/`, `progress/`, `notifications/`), `app/static/` (`css/input.css`, собранный `css/app.css`, `js/app.js`, `images/hushly-mark.svg`, `vendor/`), `package.json`, `package-lock.json`, `tests/preview/` (`app.py`, `test_templates.py`, `test_integration_k5.py`).
+- Задачи: S0-B — REVIEW (в `main`, `b009475`). S1-B — REVIEW (в `main`, `d61ab37`, подключено A в `21dce63`, timing-замечание на `/login` закрыто в `553b976`). S2-B — REVIEW (в `main`, `6349f70`): реализованы `app/services/groups.py`, `app/routes/groups.py` (`/groups`, `/groups/new`, `/groups/<uuid:group_id>`, `/groups/<uuid:group_id>/invite`, `/groups/<uuid:group_id>/invite/revoke`, `/join/<token>`, `register_groups(app)`), `tests/test_groups.py` (33 теста по K9) и убран вход по коду из шаблонов по CTR-04 (`fb3c148`).
+- Ветки: `feat/s0-b-ui`, `feat/s1-b-auth`, `feat/s2-b-groups` (`553b976`, `fb3c148`, `829cd0b` → merge `6349f70` в `main`).
+- Файлы: `app/routes/auth.py`, `app/routes/groups.py`, `app/services/groups.py`, `tests/test_auth.py`, `tests/test_groups.py`, `app/templates/` (`base.html`, `landing.html`, `partials/`, `auth/`, `groups/`, `wishlist/`, `draw/`, `progress/`, `notifications/`), `app/static/` (`css/input.css`, собранный `css/app.css`, `js/app.js`, `images/hushly-mark.svg`, `vendor/`), `package.json`, `package-lock.json`, `tests/preview/` (`app.py`, `test_templates.py`, `test_integration_k5.py`).
 - Сборка CSS: `npm run build:css` (`npm run sync:vendor` для обновления `app/static/vendor/`).
-- Контракты (§9): K5, K6–K8 соблюдены; расхождений с §9 нет. Модули A (`app/routes/__init__.py`, `tests/test_app.py`, `app/models.py`) не изменялись; для подключения Blueprint `auth` просим A добавить `auth.register_auth(app)` в `app/routes/__init__.py` и обновить `test_login_view_is_not_set_before_auth_blueprint`.
+- Контракты (§9): K5, K6–K9 и CTR-04 соблюдены; модули A (`app/routes/__init__.py`, `app/models.py`, `tests/test_app.py`) не изменялись. Для подключения Blueprint `groups` просим A добавить `groups.register_groups(app)` в `app/routes/__init__.py` и подтвердить маршрут отзыва `POST /groups/<uuid:group_id>/invite/revoke` (`groups.revoke_invite`).
 
 ## 8. Dependencies
 
@@ -416,6 +416,7 @@ Claude Code и Codex не редактируют один файл одновр�
 
 - REF-01 и S1-A (05.12.2026): Code Quality Gate обеих задач — PASS (Codex, `CODEX_REVIEW.md`); окончательная приемка A; `tests/test_draw.py` — 56 passed, включая сравнение с полным перебором и группы 250/500.
 - Объединенный проект (05.12.2026, `21dce63`): `pytest` — 230 passed, 32 skipped, 33 subtests passed; `pytest --integration` на изолированной локальной PostgreSQL 19.0 (`hushly_test`) — 262 passed, 33 subtests passed. Через тестовый клиент (SQLite): `/register`, `/login` — 200; `/profile` без сессии — 302, для HTMX — 401 с `HX-Redirect`; регистрация открывает профиль. Подключение авторизации (`21dce63`): независимое ревью Codex — PASS, `tests/test_auth.py` и `tests/test_app.py` — 52 passed; приемка A.
+- S2-B (05.12.2026, `feat/s2-b-groups` → `main`, `6349f70`): `npm run build:css` — OK; `pytest` на `main` — 263 passed, 32 skipped, 33 subtests passed (включая 33 теста `tests/test_groups.py`: создание группы/организатора, валидация бюджета `is_finite()`/`(0, 9999999999.99]`/2 знака и дат, SHA-256 `token_hash` без хранения сырого токена, перевыпуск и отзыв ссылки, 404/403/409, два аккаунта в группе и один в двух, идемпотентное повторное вступление, гость/CSRF, обратный порядок запуска с `test_app.py` — 85 passed). Конкурентность блокировок `FOR UPDATE` на PostgreSQL ожидает проверки A через `pytest --integration`.
 
 Не проверено: доступ через API при включенном Data API (права ролей это позволят), чистая установка на Python 3.12 на втором ПК (на ПК B установлен Python 3.15.1), Secure cookie через реальный HTTPS, email, производительность.
 
@@ -423,6 +424,16 @@ Claude Code и Codex не редактируют один файл одновр�
 
 ## 14. Handoff
 Новые записи добавлять сверху, чужие не удалять.
+
+**05.12.2026 · B · S2-B (интеграция в `main`)**
+- Ветка `feat/s2-b-groups` (`553b976`, `fb3c148`, `829cd0b`) объединена с `main` (`6349f70`). Статус S2-B: REVIEW.
+- Реализовано по K9 и CTR-04:
+  - `app/services/groups.py`: чистый сервисный слой без Flask `request`/`render_template`; валидация бюджета (`is_finite()`, `0 < budget <= 9999999999.99`, не более 2 знаков) и дат (`Asia/Almaty` → UTC, `exchange_at > draw_at`); атомарное создание группы с организатором; хранение только SHA-256 `token_hash`; `SELECT ... FOR UPDATE` строки группы при выпуске/отзыве приглашения и при вступлении (с перечитыванием приглашения после блокировки и идемпотентностью повторного вступления без дублей).
+  - `app/routes/groups.py`: `GET /groups`, `GET/POST /groups/new`, `GET /groups/<uuid:group_id>`, `POST /groups/<uuid:group_id>/invite`, `POST /groups/<uuid:group_id>/invite/revoke`, `GET/POST /join/<token>`, экспорт `register_groups(app)` (в шаблоны передаются только безопасные словари).
+  - Убран вход по коду из шаблонов и превью по CTR-04 (`fb3c148`), скрыт диалог запуска жеребьёвки для не-организаторов в `groups/detail.html`; закрыто timing-замечание A в `app/routes/auth.py` (`553b976`).
+  - `tests/test_groups.py`: 33 теста по K9 и безопасности (404/403/409/422, CSRF, гость, HTMX 401, обратный порядок с `test_app.py`).
+- Проверки на `main`: `pytest -q` — **263 passed, 32 skipped, 33 subtests passed** (`0` ошибок); `npm run build:css` — OK; модули A не изменялись.
+- Для A: просим подключить Blueprint `groups` вызовом `groups.register_groups(app)` в `app/routes/__init__.py`, подтвердить маршрут отзыва `POST /groups/<uuid:group_id>/invite/revoke` (`groups.revoke_invite`) и прогнать `pytest --integration` на локальной PostgreSQL.
 
 **05.12.2026 · A · REF-01, S1-A и подключение авторизации**
 - Коммиты: `f323718` (REF-01), `461e7ce` (S1-A), `327f26c` (слияние с `2f3d8c1`, без конфликтов), `21dce63` (авторизация).
@@ -504,7 +515,7 @@ Claude Code и Codex не редактируют один файл одновр�
 
 ## 15. Next Actions
 **A:** передать B доступ к общей БД; SEC-01 до публичного развертывания и реальных персональных данных; запуск на втором ПК; ревью S0-B и S1-B; согласовать CTR-01 и CTR-03 → S2-A.
-**B:** получить ревью A по S0-B и S1-B (авторизация подключена, замечания в §14) и подтвердить приемку S1-B → согласовать маршрут отзыва приглашения → ветка `feat/s2-b-groups` → реализация S2-B (группы, многоразовая ссылка без кода по CTR-04, членство, убрать вход по коду из UI).
+**B:** получить ревью A по S0-B, S1-B и S2-B (подключить `groups.register_groups(app)` и подтвердить `/invite/revoke`) → согласовать с A контракты CTR-01 и CTR-02 → перейти к S3-B (вишлист) после готовности миграции `WishlistItem`.
 **Команда:** задать трекеру REG-01 (ранее написанный код), REG-02, REG-03.
 
 ## 16. Правила ИИ-агентов и Git
