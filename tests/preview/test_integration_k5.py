@@ -296,3 +296,67 @@ def test_recipient_template_k13_links_from_group_id(app: Flask) -> None:
     assert f'href="/groups/{gid}"' in empty_html
     assert f'href="/groups/{gid}/wishlist"' in empty_html
     assert "/groups/empty" not in empty_html
+
+
+def test_wishlist_template_crud_forms_422_and_completed_state(app: Flask) -> None:
+    """Проверяет CRUD-формы, ошибки 422 и режим чтения в шаблоне вишлиста"""
+    gid = "44444444-4444-4444-4444-444444444444"
+    item1_id = "55555555-5555-5555-5555-555555555555"
+    item2_id = "66666666-6666-6666-6666-666666666666"
+    items = [
+        {"id": item1_id, "title": "Термокружка", "description": "Чёрная", "product_url": "https://example.test/mug"},
+        {"id": item2_id, "title": "Книга", "description": None, "product_url": None},
+    ]
+
+    with app.test_request_context(f"/groups/{gid}/wishlist"):
+        err_html = render_template(
+            "wishlist/index.html",
+            group={"id": gid, "name": "Команда", "budget": "10 000", "status": "OPEN"},
+            wishlist_items=items,
+            preferences="Размер M",
+            unwanted_gifts="Без орехов",
+            preferences_form=SimpleNamespace(
+                preferences=_field("А" * 501, ["Максимум 500 символов."]),
+                unwanted_gifts=_field("Без орехов"),
+            ),
+            preferences_error="Проверьте ограничения.",
+            item_form=SimpleNamespace(
+                title=_field("", ["Введите название подарка."]),
+                description=_field("Тест"),
+                product_url=_field("ftp://bad", ["Допустимы только http:// и https://."]),
+            ),
+            item_error="Проверьте новую позицию.",
+            editing_item_id=item1_id,
+            edit_form=SimpleNamespace(
+                title=_field("Кружка"),
+                description=_field("Матовая"),
+                product_url=_field("javascript:alert(1)", ["Недопустимый протокол ссылки."]),
+            ),
+            edit_error="Исправьте данные позиции.",
+        )
+
+    assert f'href="/groups/{gid}"' in err_html
+    assert f'action="/groups/{gid}/wishlist/preferences"' in err_html
+    assert f'action="/groups/{gid}/wishlist/items"' in err_html
+    assert f'action="/groups/{gid}/wishlist/items/{item1_id}/edit"' in err_html
+    assert f'action="/groups/{gid}/wishlist/items/{item1_id}/delete"' in err_html
+    assert f'action="/groups/{gid}/wishlist/items/{item2_id}/edit"' in err_html
+    assert "Проверьте ограничения." in err_html
+    assert "Максимум 500 символов." in err_html
+    assert "Проверьте новую позицию." in err_html
+    assert "Допустимы только http:// и https://." in err_html
+    assert "Исправьте данные позиции." in err_html
+    assert "Недопустимый протокол ссылки." in err_html
+    assert err_html.count("<details open>") == 1
+
+    with app.test_request_context(f"/groups/{gid}/wishlist"):
+        closed_html = render_template(
+            "wishlist/index.html",
+            group={"id": gid, "name": "Команда", "budget": "10 000", "status": "COMPLETED"},
+            wishlist_items=items,
+            preferences="Размер M",
+            unwanted_gifts="",
+        )
+    assert "доступен только для чтения" in closed_html
+    assert "Редактировать позицию" not in closed_html
+    assert "/delete" not in closed_html

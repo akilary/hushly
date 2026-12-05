@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
-{% from "partials/components.html" import badge, field_input, field_textarea, empty_state, group_subnav %}
+{% from "partials/components.html" import alert, badge, field_input, field_textarea, empty_state, group_subnav %}
 
 {% set active_nav = 'wishlist' %}
 {% set page_crumb = 'Мой вишлист' %}
@@ -8,10 +8,29 @@
 {% set grp_id = grp.get('id') %}
 {% set grp_name = grp.get('name') %}
 {% set grp_budget = grp.get('budget') %}
+{% set grp_prefix = ('/groups/' ~ grp_id) if grp_id else '/groups/empty' %}
+{% set detail_href = group_urls.detail if group_urls is defined and group_urls and group_urls.detail else grp_prefix %}
+{% set prefs_action = preferences_action if preferences_action is defined and preferences_action else ((grp_prefix ~ '/wishlist/preferences') if grp_id else '/wishlist') %}
+{% set add_item_action = item_action if item_action is defined and item_action else ((grp_prefix ~ '/wishlist/items') if grp_id else '/wishlist') %}
 {% set items = wishlist_items if wishlist_items is defined and wishlist_items else [] %}
-{% set prefs_val = preferences if preferences is defined and preferences else '' %}
-{% set unwanted_val = unwanted_gifts if unwanted_gifts is defined and unwanted_gifts else '' %}
 {% set is_closed = grp.get('status') == 'COMPLETED' %}
+
+{% set pf = preferences_form if preferences_form is defined and preferences_form else None %}
+{% set prefs_val = pf.preferences.data if pf and pf.preferences is defined and pf.preferences.data is not none else (preferences if preferences is defined and preferences else '') %}
+{% set unwanted_val = pf.unwanted_gifts.data if pf and pf.unwanted_gifts is defined and pf.unwanted_gifts.data is not none else (unwanted_gifts if unwanted_gifts is defined and unwanted_gifts else '') %}
+{% set e_prefs = pf.preferences.errors[0] if pf and pf.preferences is defined and pf.preferences.errors else None %}
+{% set e_unwanted = pf.unwanted_gifts.errors[0] if pf and pf.unwanted_gifts is defined and pf.unwanted_gifts.errors else None %}
+
+{% set inf = item_form if item_form is defined and item_form else None %}
+{% set f_title = inf.title.data if inf and inf.title is defined and inf.title.data is not none else '' %}
+{% set f_desc = inf.description.data if inf and inf.description is defined and inf.description.data is not none else '' %}
+{% set f_url = inf.product_url.data if inf and inf.product_url is defined and inf.product_url.data is not none else '' %}
+{% set e_title = inf.title.errors[0] if inf and inf.title is defined and inf.title.errors else None %}
+{% set e_desc = inf.description.errors[0] if inf and inf.description is defined and inf.description.errors else None %}
+{% set e_url = inf.product_url.errors[0] if inf and inf.product_url is defined and inf.product_url.errors else None %}
+
+{% set edit_id = (editing_item_id|string) if editing_item_id is defined and editing_item_id is not none else '' %}
+{% set ef = edit_form if edit_form is defined and edit_form else None %}
 
 {% block title %}Мой вишлист — Hushly{% endblock %}
 
@@ -19,7 +38,7 @@
 <div class="flex flex-col gap-8">
   <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div class="flex flex-col gap-2">
-      <a href="{{ group_urls.detail if group_urls is defined and group_urls.detail else '/groups/empty' }}" class="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] no-underline hover:text-[var(--ink)]">
+      <a href="{{ detail_href }}" class="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)] no-underline hover:text-[var(--ink)]">
         {{ icon('arrow-left', 15) }}<span>К странице группы</span>
       </a>
       <h1>Мой вишлист</h1>
@@ -36,14 +55,22 @@
 
   {{ group_subnav(group_id=grp_id, active='wishlist', urls=group_urls if group_urls is defined else None) }}
 
+  {% if is_closed %}
+    {{ alert('Группа завершена: вишлист доступен только для чтения.', variant='info') }}
+  {% endif %}
+
   <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
     <section class="flex flex-col gap-3.5 lg:col-span-5" aria-labelledby="preferences-heading">
       <div class="flex min-h-7 items-baseline justify-between gap-2">
         <h2 id="preferences-heading">Размеры и ограничения</h2>
       </div>
 
-      <form method="post" action="{{ preferences_action if preferences_action is defined else '/wishlist' }}" class="n-card flex flex-1 flex-col gap-5 p-6">
+      <form method="post" action="{{ prefs_action }}" class="n-card flex flex-1 flex-col gap-5 p-6">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+        {% if preferences_error is defined and preferences_error %}
+          {{ alert(preferences_error, variant='error', title='Не удалось сохранить предпочтения') }}
+        {% endif %}
 
         {{ field_textarea(
           id='wl-preferences',
@@ -51,6 +78,7 @@
           label='Размеры и предпочтения',
           value=prefs_val,
           hint='Размеры одежды и обуви, любимые цвета, интересы.',
+          error=e_prefs,
           rows=3,
           maxlength=500,
           placeholder='Например, размер одежды или предпочтения по формату подарка',
@@ -63,6 +91,7 @@
           label='Что точно не дарить',
           value=unwanted_val,
           hint='Аллергии, нежелательные категории или ограничения.',
+          error=e_unwanted,
           rows=3,
           maxlength=500,
           placeholder='Укажите ограничения, если они есть',
@@ -82,16 +111,21 @@
         <h2 id="add-item-heading">Новая позиция</h2>
       </div>
 
-      <form method="post" action="{{ item_action if item_action is defined else '/wishlist' }}" class="n-card flex flex-1 flex-col gap-5 p-6">
+      <form method="post" action="{{ add_item_action }}" class="n-card flex flex-1 flex-col gap-5 p-6">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+        {% if item_error is defined and item_error %}
+          {{ alert(item_error, variant='error', title='Не удалось добавить позицию') }}
+        {% endif %}
 
         {{ field_input(
           id='wl-title',
           name='title',
           label='Название подарка',
           type='text',
-          value='',
+          value=f_title,
           hint='Короткое и понятное название желаемой вещи.',
+          error=e_title,
           required=True,
           maxlength=120,
           enterkeyhint='next',
@@ -104,8 +138,9 @@
           id='wl-description',
           name='description',
           label='Комментарий',
-          value='',
+          value=f_desc,
           hint='Необязательно: цвет, модель, объём или другие детали.',
+          error=e_desc,
           rows=3,
           maxlength=400,
           placeholder='Уточнения для дарителя',
@@ -117,14 +152,16 @@
           name='product_url',
           label='Ссылка на товар',
           type='url',
-          value='',
-          hint='Необязательно: адрес формата https://…',
+          value=f_url,
+          hint='Необязательно: адрес формата http:// или https://',
+          error=e_url,
+          maxlength=500,
           inputmode='url',
           spellcheck='false',
           enterkeyhint='done',
           placeholder='https://',
           disabled=is_closed,
-          client_error_text='Укажите корректную ссылку, начиная с https://'
+          client_error_text='Укажите корректную ссылку, начиная с http:// или https://'
         ) }}
 
         <div class="mt-auto pt-1">
@@ -145,25 +182,99 @@
     {% if items %}
       <ul class="m-0 list-none divide-y divide-[var(--border-soft)] rounded-xl border border-[var(--border-hairline)] p-0" role="list">
         {% for item in items %}
-          <li class="flex flex-col gap-2 p-5 sm:flex-row sm:items-start sm:justify-between">
-            <div class="flex min-w-0 flex-col gap-1">
-              <h3 class="text-sm font-semibold text-[var(--ink)]">{{ item.title }}</h3>
-              {% if item.description %}
-                <p class="text-sm text-[var(--ink-secondary)]">{{ item.description }}</p>
-              {% endif %}
-              {% if item.product_url %}
-                <a href="{{ item.product_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium">
-                  {{ icon('link', 13) }}<span>Открыть ссылку</span>
-                </a>
+          {% set item_id_str = (item.id|string) if item.id is defined and item.id is not none else (loop.index|string) %}
+          {% set is_editing = (edit_id != '') and (edit_id == item_id_str) %}
+          {% set item_edit_url = item.edit_url if item.edit_url is defined and item.edit_url else ((grp_prefix ~ '/wishlist/items/' ~ item_id_str ~ '/edit') if grp_id else '/wishlist') %}
+          {% set item_delete_url = item.delete_url if item.delete_url is defined and item.delete_url else ((grp_prefix ~ '/wishlist/items/' ~ item_id_str ~ '/delete') if grp_id else '/wishlist') %}
+
+          {% set edit_title_val = ef.title.data if is_editing and ef and ef.title is defined and ef.title.data is not none else (item.title if item.title else '') %}
+          {% set edit_desc_val = ef.description.data if is_editing and ef and ef.description is defined and ef.description.data is not none else (item.description if item.description else '') %}
+          {% set edit_url_val = ef.product_url.data if is_editing and ef and ef.product_url is defined and ef.product_url.data is not none else (item.product_url if item.product_url else '') %}
+          {% set edit_title_err = ef.title.errors[0] if is_editing and ef and ef.title is defined and ef.title.errors else None %}
+          {% set edit_desc_err = ef.description.errors[0] if is_editing and ef and ef.description is defined and ef.description.errors else None %}
+          {% set edit_url_err = ef.product_url.errors[0] if is_editing and ef and ef.product_url is defined and ef.product_url.errors else None %}
+
+          <li class="flex flex-col gap-3 p-5">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div class="flex min-w-0 flex-col gap-1">
+                <h3 class="text-sm font-semibold text-[var(--ink)]">{{ item.title }}</h3>
+                {% if item.description %}
+                  <p class="text-sm text-[var(--ink-secondary)]">{{ item.description }}</p>
+                {% endif %}
+                {% if item.product_url %}
+                  <a href="{{ item.product_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium">
+                    {{ icon('link', 13) }}<span>Открыть ссылку</span>
+                  </a>
+                {% endif %}
+              </div>
+              {% if not is_closed %}
+                <form method="post" action="{{ item_delete_url }}" class="shrink-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                  <button type="submit" class="n-btn n-btn-ghost n-btn-sm text-[var(--error-fg)]" aria-label="Удалить позицию {{ item.title }}">
+                    {{ icon('trash', 14) }}<span>Удалить</span>
+                  </button>
+                </form>
               {% endif %}
             </div>
-            {% if not is_closed and item.delete_url is defined %}
-              <form method="post" action="{{ item.delete_url }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-                <button type="submit" class="n-btn n-btn-ghost n-btn-sm text-[var(--error-fg)]" aria-label="Удалить позицию {{ item.title }}">
-                  Удалить
-                </button>
-              </form>
+
+            {% if not is_closed %}
+              <details {% if is_editing %}open{% endif %}>
+                <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]">
+                  {{ icon('edit', 13) }}<span>Редактировать позицию</span>
+                </summary>
+
+                <form
+                  method="post"
+                  action="{{ item_edit_url }}"
+                  class="mt-3 flex flex-col gap-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
+                >
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+                  {% if is_editing and edit_error is defined and edit_error %}
+                    {{ alert(edit_error, variant='error', title='Не удалось обновить позицию') }}
+                  {% endif %}
+
+                  {{ field_input(
+                    id='wl-edit-title-' ~ item_id_str,
+                    name='title',
+                    label='Название подарка',
+                    type='text',
+                    value=edit_title_val,
+                    error=edit_title_err,
+                    required=True,
+                    maxlength=120,
+                    client_error_text='Введите название позиции.'
+                  ) }}
+
+                  {{ field_textarea(
+                    id='wl-edit-desc-' ~ item_id_str,
+                    name='description',
+                    label='Комментарий',
+                    value=edit_desc_val,
+                    error=edit_desc_err,
+                    rows=2,
+                    maxlength=400
+                  ) }}
+
+                  {{ field_input(
+                    id='wl-edit-url-' ~ item_id_str,
+                    name='product_url',
+                    label='Ссылка на товар',
+                    type='url',
+                    value=edit_url_val,
+                    error=edit_url_err,
+                    maxlength=500,
+                    inputmode='url',
+                    spellcheck='false',
+                    placeholder='https://',
+                    client_error_text='Укажите корректную ссылку, начиная с http:// или https://'
+                  ) }}
+
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button type="submit" class="n-btn n-btn-primary n-btn-sm">Сохранить изменения</button>
+                  </div>
+                </form>
+              </details>
             {% endif %}
           </li>
         {% endfor %}
