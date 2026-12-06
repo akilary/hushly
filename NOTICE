@@ -1,9 +1,9 @@
 Hushly
 Copyright 2026 Hushly contributors
 
-Проект распространяется по лицензии Apache License 2.0 (см. файл LICENSE).
+Проект распространяется по лицензии GNU General Public License версии 3 (GPL-3.0-only, см. файл LICENSE).
 
-Репозиторий содержит стороннее программное обеспечение под собственными лицензиями.
+Репозиторий содержит стороннее программное обеспечение под собственными лицензиями, совместимыми с GPLv3.
 
 Входит в репозиторий в исходном виде (app/static/vendor/):
 - htmx 2.0.11 — Zero-Clause BSD (0BSD), https://htmx.org
@@ -13,4 +13,4 @@ Copyright 2026 Hushly contributors
 - Tailwind CSS 4.3.5 — MIT License, Copyright (c) Tailwind Labs, Inc., https://tailwindcss.com
 - daisyUI 5.8.3 — MIT License, Copyright (c) 2020 Pouya Saadeghi, https://daisyui.com
 
-Зависимости Python (requirements.txt) не включены в репозиторий и устанавливаются отдельно под своими лицензиями (BSD, MIT, Apache-2.0, PSF-2.0). Драйвер psycopg распространяется по LGPL-3.0 и подключается как отдельная библиотека.
+Зависимости Python (requirements.txt) не включены в репозиторий и устанавливаются отдельно под своими лицензиями (BSD, MIT, Apache-2.0, PSF-2.0, LGPL-3.0 у драйвера psycopg); все они совместимы с GPLv3.
