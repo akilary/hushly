@@ -7,14 +7,14 @@ from sqlalchemy import select, update
 
 import worker
 from app.extensions import db
-from app.models import Membership, Notification, User, utc_now
+from app.models import Group, Membership, Notification, User, utc_now
 from app.services import notifications as service
 from app.services.chat import send_message
 from app.services.draw_service import run_draw
 from app.services.lifecycle import run_tick
 from tests.conftest import add_group
 from tests.test_draw_routes import CSRF_META, login, rendered
-from tests.test_draw_service import count
+from tests.test_draw_service import count, fresh_group
 from tests.test_lifecycle_postgres import HOUR, drawn, planned, worker_logs  # noqa: F401
 from tests.test_wishlists_postgres import captured_sql
 
@@ -286,3 +286,81 @@ def test_without_mail_settings_notifications_stay_pending(app, monkeypatch):
 
     with app.app_context():
         assert {(row.email_status, row.attempts) for row in rows()} == {("pending", 0)}
+
+
+def broken_mail_settings(tmp_path) -> dict:
+    # Вместо каталога почты лежит обычный файл: mkdir падает с FileExistsError
+    blocker = tmp_path / "blocker"
+    blocker.write_text("файл")
+    return {"MAIL_TRANSPORT": "file", "MAIL_FROM": "hushly@example.test", "MAIL_OUTBOX_DIR": str(blocker)}
+
+
+def test_broken_mail_transport_does_not_block_auto_draw(app, monkeypatch, tmp_path, worker_logs):  # noqa: F811
+    with app.app_context():
+        group = planned(auto_draw=True)
+    app.config.update(broken_mail_settings(tmp_path))
+    monkeypatch.setattr(worker, "create_app", lambda: app)
+
+    assert worker.main(["--once"]) == 1
+
+    with app.app_context():
+        assert fresh_group(group.id).status == "DRAWN"
+        assert {(row.email_status, row.attempts) for row in rows()} == {("pending", 0)}
+        assert len(rows()) == 4
+    assert "рассылка не выполнена: FileExistsError" in worker_logs.text
+    assert str(tmp_path) not in worker_logs.text
+
+
+def test_lifecycle_transitions_continue_and_delivery_resumes_after_repair(app, monkeypatch, tmp_path):
+    with app.app_context():
+        group = planned(auto_draw=True, exchange_in=timedelta(days=10))
+    settings = broken_mail_settings(tmp_path)
+    app.config.update(settings)
+    monkeypatch.setattr(worker, "create_app", lambda: app)
+    assert worker.main(["--once"]) == 1
+
+    with app.app_context():
+        db.session.execute(update(Group).where(Group.id == group.id).values(draw_at=utc_now() - 2 * HOUR, exchange_at=utc_now() - HOUR))
+        db.session.commit()
+    assert worker.main(["--once"]) == 1
+    with app.app_context():
+        assert fresh_group(group.id).status == "EXCHANGE"
+        assert {row.email_status for row in rows()} == {"pending"}
+
+    outbox = tmp_path / "outbox"
+    app.config["MAIL_OUTBOX_DIR"] = str(outbox)
+    assert worker.main(["--once"]) == 0
+
+    assert len(list(outbox.glob("*.eml"))) >= 4
+    with app.app_context():
+        assert {row.email_status for row in rows()} == {"sent"}
+
+
+def test_smtp_configuration_error_is_isolated_and_logged_without_secrets(app, monkeypatch, worker_logs):  # noqa: F811
+    with app.app_context():
+        group = planned(auto_draw=True)
+    app.config.update(MAIL_TRANSPORT="smtp", MAIL_FROM="hushly@example.test", SMTP_HOST="", SMTP_PASSWORD="s3cret")
+    monkeypatch.setattr(worker, "create_app", lambda: app)
+
+    assert worker.main(["--once"]) == 1
+
+    with app.app_context():
+        assert fresh_group(group.id).status == "DRAWN"
+    assert "s3cret" not in worker_logs.text and "@example.test" not in worker_logs.text
+
+
+def test_unknown_mail_transport_value_is_not_logged(app, monkeypatch, worker_logs):  # noqa: F811
+    with app.app_context():
+        group = planned(auto_draw=True)
+    secret = "synthetic-config-secret"
+    app.config.update(MAIL_TRANSPORT=secret, MAIL_FROM="hushly@example.test")
+    monkeypatch.setattr(worker, "create_app", lambda: app)
+
+    assert worker.main(["--once"]) == 1
+
+    with app.app_context():
+        assert fresh_group(group.id).status == "DRAWN"
+        assert {(row.email_status, row.attempts) for row in rows()} == {("pending", 0)}
+    assert secret not in worker_logs.text
+    assert "почта: неизвестный транспорт" in worker_logs.text
+    assert "рассылка не выполнена: ConfigError" in worker_logs.text
