@@ -7,20 +7,36 @@
 
 {% block head_extra %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+<script>
+  // Before first paint, so the headline animation never flashes: the visitor's choice wins over the OS setting.
+  try {
+    var fx = localStorage.getItem("hushly-landing-fx");
+    if (fx === "on" || (fx !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+      document.documentElement.classList.add("hl-fx");
+    }
+  } catch (e) {}
+</script>
 {% endblock %}
 
 {% macro cta_buttons(auth, size='') %}
   {% if auth %}
-    <a href="/groups/new" class="hl-btn hl-btn-gold {{ size }}">Создать группу {{ icon('arrow-right', 18) }}</a>
+    <a href="/groups/new" class="hl-btn hl-btn-gold {{ size }}"><span>Создать группу</span> {{ icon('arrow-right', 18) }}</a>
     <a href="/groups" class="hl-btn hl-btn-outline {{ size }}">Мои группы</a>
   {% else %}
-    <a href="/register" class="hl-btn hl-btn-gold {{ size }}">Создать аккаунт {{ icon('arrow-right', 18) }}</a>
+    <a href="/register" class="hl-btn hl-btn-gold {{ size }}"><span>Создать аккаунт</span> {{ icon('arrow-right', 18) }}</a>
     <a href="/login" class="hl-btn hl-btn-outline {{ size }}">Войти</a>
   {% endif %}
 {% endmacro %}
 
+{% macro ornament(x, size, length, tone, depth, swing='5s', delay='0s') %}
+  <span class="hl-orn hl-orn-{{ tone }}" style="--x: {{ x }}; --s: {{ size }}px; --len: {{ length }}px; --depth: {{ depth }}; --swing: {{ swing }}; --delay: {{ delay }}"><i></i></span>
+{% endmacro %}
+
 {% block body_layout %}
 <div class="hl" data-landing>
+  <canvas class="hl-snow" data-snow aria-hidden="true"></canvas>
+  <div class="hl-cursor" data-cursor aria-hidden="true"></div>
+
   <header class="hl-header">
     <div class="hl-shell hl-header-row">
       <a href="/" class="hl-brand">
@@ -29,18 +45,21 @@
       </a>
 
       <nav aria-label="Разделы главной страницы" class="hl-nav">
-        <a href="#features">Преимущества</a>
+        <a href="#features">Возможности</a>
         <a href="#how-it-works">Как это работает</a>
         <a href="#privacy">Приватность</a>
       </nav>
 
       <div class="hl-header-actions">
+        <button type="button" class="hl-icon-btn hl-fx-toggle" data-fx-toggle aria-pressed="true">
+          {{ icon('sparkle', 18) }}<span class="hl-fx-label">Эффекты</span>
+        </button>
         <button type="button" class="hl-icon-btn" data-theme-toggle aria-label="Переключить светлую или тёмную тему">
           <span class="theme-show-in-light">{{ icon('moon', 18) }}<span class="visually-hidden">Включить тёмную тему</span></span>
           <span class="theme-show-in-dark">{{ icon('sun', 18) }}<span class="visually-hidden">Включить светлую тему</span></span>
         </button>
         {% if is_auth %}
-          <a href="/groups" class="hl-btn hl-btn-gold hl-btn-sm">Мои группы</a>
+          <a href="/groups" class="hl-btn hl-btn-gold hl-btn-sm hl-hide-xs">Мои группы</a>
         {% else %}
           <a href="/login" class="hl-btn hl-btn-ghost hl-btn-sm">Войти</a>
           <a href="/register" class="hl-btn hl-btn-gold hl-btn-sm hl-hide-xs">Регистрация</a>
@@ -50,86 +69,141 @@
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="hl-hero" aria-labelledby="hero-heading">
-      <canvas class="hl-snow" data-snow aria-hidden="true"></canvas>
+    <section class="hl-hero" data-hero aria-labelledby="hero-heading">
+      <div class="hl-sky" aria-hidden="true">
+        <span class="hl-aurora hl-aurora-1"></span>
+        <span class="hl-aurora hl-aurora-2"></span>
+        <span class="hl-aurora hl-aurora-3"></span>
+        <span class="hl-stars"></span>
+      </div>
+
       <div class="hl-garland" aria-hidden="true">
-        {% for _ in range(24) %}<span></span>{% endfor %}
+        {% for _ in range(28) %}<span></span>{% endfor %}
+      </div>
+
+      <div class="hl-ornaments" aria-hidden="true">
+        {{ ornament('6%', 30, 70, 'gold', 14, '5.2s', '-1s') }}
+        {{ ornament('27%', 20, 36, 'emerald', 26, '6s', '-3s') }}
+        {{ ornament('44%', 18, 60, 'ruby', 10, '4.6s', '-2s') }}
+        {{ ornament('58%', 26, 150, 'gold', 30, '5.6s', '-4s') }}
+        {{ ornament('71%', 34, 92, 'glass', 20, '6.4s', '-1.5s') }}
+        {{ ornament('86%', 22, 175, 'ruby', 34, '5s', '-2.5s') }}
+        {{ ornament('95%', 28, 80, 'emerald', 16, '5.8s', '-0.5s') }}
       </div>
 
       <div class="hl-shell hl-hero-grid">
         <div class="hl-hero-copy">
-          <p class="hl-eyebrow hl-rise">{{ icon('snowflake', 15) }} Тайный Санта онлайн</p>
-          <h1 id="hero-heading" class="hl-display hl-rise" style="--d: 80ms">
-            Дарите радость.<br><em>Храните тайну.</em>
+          <p class="hl-eyebrow hl-in" style="--d: 0ms">{{ icon('snowflake', 15) }} Тайный Санта онлайн</p>
+          <h1 id="hero-heading" class="hl-display">
+            <span class="hl-line"><span class="hl-word" style="--d: 120ms">Дарите</span> <span class="hl-word" style="--d: 220ms">радость.</span></span>
+            <span class="hl-line hl-line-accent"><span class="hl-word" style="--d: 360ms">Храните</span> <span class="hl-word" style="--d: 470ms">тайну.</span></span>
           </h1>
-          <p class="hl-lead hl-rise" style="--d: 160ms">
-            Hushly помогает провести «Тайного Санту» для команды, друзей или семьи: соберите участников по ссылке, проведите честную жеребьёвку и общайтесь с получателем анонимно. Чужие пары не видит никто — даже организатор.
+          <p class="hl-lead hl-in" style="--d: 650ms">
+            Hushly проводит «Тайного Санту» для команды, друзей или семьи: приглашения по ссылке, честная жеребьёвка и анонимный чат с получателем. Чужие пары не видит никто — даже организатор.
           </p>
-          <div class="hl-actions hl-rise" style="--d: 240ms">
+          <div class="hl-actions hl-in" style="--d: 780ms">
             {{ cta_buttons(is_auth, 'hl-btn-lg') }}
           </div>
-          <ul class="hl-facts hl-rise" style="--d: 320ms">
+          <ul class="hl-facts hl-in" style="--d: 900ms">
             <li>{{ icon('check', 16) }} Жеребьёвка на сервере</li>
             <li>{{ icon('check', 16) }} Анонимный чат</li>
             <li>{{ icon('check', 16) }} Бюджет в KZT</li>
           </ul>
         </div>
 
-        <div class="hl-scene hl-rise" style="--d: 200ms" aria-hidden="true">
-          <img src="{{ url_for('static', filename='images/landing-hero.svg') }}" alt="" width="560" height="600" fetchpriority="high">
-          <div class="hl-chip hl-chip-top">
-            <span class="hl-chip-icon">{{ icon('lock', 16) }}</span>
-            <span><strong>Даритель скрыт</strong><small>до добровольного раскрытия</small></span>
-          </div>
-          <div class="hl-chip hl-chip-bottom">
-            <span class="hl-chip-icon">{{ icon('shuffle', 16) }}</span>
-            <span><strong>Пары назначены</strong><small>с учётом исключений</small></span>
+        <div class="hl-stage hl-in" style="--d: 300ms" data-stage aria-hidden="true">
+          <div class="hl-stage-inner">
+            <span class="hl-halo" style="--depth: 6"></span>
+            <img class="hl-pine" style="--depth: 34" src="{{ url_for('static', filename='images/landing-pine.svg') }}" alt="" width="460" height="320">
+            <span class="hl-sparkle" style="--depth: 40; --x: 12%; --y: 22%; --d: 0s"></span>
+            <span class="hl-sparkle" style="--depth: 28; --x: 84%; --y: 52%; --d: -1.2s"></span>
+            <span class="hl-sparkle" style="--depth: 46; --x: 28%; --y: 8%; --d: -2.1s"></span>
+            <span class="hl-sparkle" style="--depth: 22; --x: 92%; --y: 18%; --d: -0.6s"></span>
+            <img class="hl-gifts" style="--depth: 16" src="{{ url_for('static', filename='images/landing-gifts.svg') }}" alt="" width="600" height="560" fetchpriority="high">
+            <div class="hl-chip hl-chip-a" style="--depth: 52">
+              <span class="hl-chip-icon">{{ icon('lock', 16) }}</span>
+              <span><strong>Даритель скрыт</strong><small>до добровольного раскрытия</small></span>
+            </div>
+            <div class="hl-chip hl-chip-b" style="--depth: 44">
+              <span class="hl-chip-icon">{{ icon('shuffle', 16) }}</span>
+              <span><strong>Пары назначены</strong><small>с учётом исключений</small></span>
+            </div>
           </div>
         </div>
       </div>
+
+      <svg class="hl-drift" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+        <path class="hl-drift-back" d="M0 70 C180 30 320 90 520 60 C720 30 860 85 1060 55 C1240 30 1340 60 1440 45 V120 H0Z"/>
+        <path class="hl-drift-front" d="M0 95 C200 60 380 110 600 85 C820 60 980 105 1200 80 C1320 68 1400 80 1440 76 V120 H0Z"/>
+      </svg>
     </section>
 
     <section id="features" class="hl-section" aria-labelledby="features-heading">
       <div class="hl-shell">
         <div class="hl-section-head hl-reveal">
-          <p class="hl-kicker">Преимущества</p>
-          <h2 id="features-heading" class="hl-title">Всё для обмена подарками в одном месте</h2>
-          <p class="hl-sub">Без таблиц, ручной сверки списков и случайно раскрытых пар в общем чате.</p>
+          <p class="hl-kicker">Возможности</p>
+          <h2 id="features-heading" class="hl-title">Всё для обмена подарками — <em>в одном месте</em></h2>
         </div>
 
-        <div class="hl-features">
-          <article class="hl-card hl-reveal">
-            <span class="hl-card-icon">{{ icon('shuffle', 22) }}</span>
-            <h3>Честная жеребьёвка</h3>
-            <p>Каждый дарит и получает ровно один подарок, никто не выпадает сам себе. Исключения для пар и семей учитываются автоматически.</p>
+        <div class="hl-bento" data-spotlight>
+          <article class="hl-tile hl-tile-draw hl-reveal">
+            <div class="hl-tile-copy">
+              <span class="hl-tile-icon">{{ icon('shuffle', 20) }}</span>
+              <h3>Честная жеребьёвка</h3>
+              <p>Каждый дарит и получает ровно один подарок, никто не выпадает сам себе. Исключения для пар и семей учитываются автоматически.</p>
+            </div>
+            <svg class="hl-ring" viewBox="0 0 240 240" aria-hidden="true">
+              <circle cx="120" cy="120" r="84" class="hl-ring-track"/>
+              <circle cx="120" cy="120" r="84" class="hl-ring-flow"/>
+              {% for angle in [0, 60, 120, 180, 240, 300] %}
+                <g transform="rotate({{ angle }} 120 120)"><circle cx="120" cy="36" r="15" class="hl-ring-node"/><circle cx="120" cy="36" r="5" class="hl-ring-dot"/></g>
+              {% endfor %}
+              <g class="hl-ring-gift"><rect x="104" y="108" width="32" height="26" rx="4"/><rect x="100" y="100" width="40" height="10" rx="3"/><path d="M120 100 V134"/></g>
+            </svg>
           </article>
-          <article class="hl-card hl-reveal" style="--d: 80ms">
-            <span class="hl-card-icon">{{ icon('list', 22) }}</span>
+
+          <article class="hl-tile hl-reveal" style="--d: 80ms">
+            <span class="hl-tile-icon">{{ icon('list', 20) }}</span>
             <h3>Вишлисты</h3>
             <p>Идеи со ссылками, размеры и пометка «что точно не дарить» — отдельно для каждой группы.</p>
+            <ul class="hl-mock-list" aria-hidden="true">
+              <li><i></i>Тёплый шарф, зелёный</li>
+              <li><i></i>Книга о путешествиях</li>
+              <li class="is-no"><i></i>Не дарить: сладкое</li>
+            </ul>
           </article>
-          <article class="hl-card hl-reveal" style="--d: 160ms">
-            <span class="hl-card-icon">{{ icon('chat', 22) }}</span>
+
+          <article class="hl-tile hl-reveal" style="--d: 160ms">
+            <span class="hl-tile-icon">{{ icon('chat', 20) }}</span>
             <h3>Анонимный чат</h3>
-            <p>Уточните детали подарка напрямую у получателя — сервер не выдаёт, кто вы.</p>
+            <p>Уточните детали у получателя — сервер не выдаёт, кто вы.</p>
+            <div class="hl-mock-chat" aria-hidden="true">
+              <span class="hl-bubble hl-bubble-in">Какой у тебя размер?</span>
+              <span class="hl-bubble hl-bubble-out">M, и лучше зелёный 🎄</span>
+            </div>
           </article>
-          <article class="hl-card hl-reveal" style="--d: 240ms">
-            <span class="hl-card-icon">{{ icon('bell', 22) }}</span>
-            <h3>Уведомления</h3>
-            <p>Результат жеребьёвки, новые сообщения и приближение даты вручения — в приложении и на почте.</p>
+
+          <article class="hl-tile hl-tile-wide hl-reveal" style="--d: 240ms">
+            <span class="hl-tile-icon">{{ icon('bell', 20) }}</span>
+            <div>
+              <h3>Уведомления</h3>
+              <p>Результат жеребьёвки, новые сообщения и приближение даты вручения — в приложении и на почте.</p>
+            </div>
+            <div class="hl-mock-toast" aria-hidden="true">{{ icon('gift', 16) }} Жеребьёвка проведена</div>
           </article>
         </div>
       </div>
     </section>
 
-    <section id="how-it-works" class="hl-section hl-section-alt" aria-labelledby="how-heading">
+    <section id="how-it-works" class="hl-section hl-section-alt" data-steps aria-labelledby="how-heading">
       <div class="hl-shell">
         <div class="hl-section-head hl-reveal">
           <p class="hl-kicker">Как это работает</p>
           <h2 id="how-heading" class="hl-title">Как проходит обмен</h2>
-          <p class="hl-sub">Четыре шага от идеи до вручения подарков.</p>
         </div>
 
+        <div class="hl-steps-wrap">
+        <span class="hl-steps-line" aria-hidden="true"><i></i></span>
         <ol class="hl-steps">
           <li class="hl-step hl-reveal">
             <span class="hl-step-num">01</span>
@@ -144,7 +218,7 @@
           <li class="hl-step hl-reveal" style="--d: 180ms">
             <span class="hl-step-num">03</span>
             <h3>Проведите жеребьёвку</h3>
-            <p>Вручную или автоматически по расписанию — каждый увидит только своего получателя.</p>
+            <p>Вручную или по расписанию — каждый увидит только своего получателя.</p>
           </li>
           <li class="hl-step hl-reveal" style="--d: 270ms">
             <span class="hl-step-num">04</span>
@@ -152,13 +226,16 @@
             <p>Анонимный чат, отметки покупки и получения, а в день вручения — раскрытие по желанию.</p>
           </li>
         </ol>
+        </div>
       </div>
     </section>
 
     <section id="privacy" class="hl-section" aria-labelledby="privacy-heading">
       <div class="hl-shell">
         <div class="hl-privacy hl-reveal">
+          <span class="hl-beam" aria-hidden="true"></span>
           <div class="hl-privacy-copy">
+            <span class="hl-seal" aria-hidden="true">{{ icon('lock', 30) }}</span>
             <p class="hl-kicker">Конфиденциальность</p>
             <h2 id="privacy-heading" class="hl-title">Конфиденциальность на уровне сервера</h2>
             <p class="hl-sub">Тайна остаётся тайной: доступ к парам проверяет сервер, а не интерфейс.</p>
@@ -174,12 +251,14 @@
     </section>
 
     <section class="hl-section hl-final" aria-labelledby="cta-heading">
+      <div class="hl-garland hl-garland-final" aria-hidden="true">
+        {% for _ in range(20) %}<span></span>{% endfor %}
+      </div>
       <div class="hl-shell hl-final-inner hl-reveal">
-        <span class="hl-final-icon">{{ icon('gift', 26) }}</span>
-        <h2 id="cta-heading" class="hl-title">Готовы начать обмен подарками?</h2>
+        <h2 id="cta-heading" class="hl-title hl-final-title">Готовы начать <em>обмен подарками?</em></h2>
         <p class="hl-sub">Создайте группу и пригласите участников — Hushly проведёт жеребьёвку и сохранит тайну до самого вручения.</p>
         <div class="hl-actions hl-actions-center">
-          {{ cta_buttons(is_auth) }}
+          {{ cta_buttons(is_auth, 'hl-btn-lg') }}
         </div>
       </div>
     </section>
