@@ -39,9 +39,9 @@
 
   <header class="hl-header">
     <div class="hl-shell hl-header-row">
-      <a href="/" class="hl-brand">
-        <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="28" height="28">
-        <span>Hushly</span>
+      <a href="/" class="hl-brand" aria-label="Hushly — на главную">
+        <img src="{{ url_for('static', filename='images/hushly-logo.svg') }}" alt="" width="36" height="36">
+        <span class="hl-wordmark">Hushly</span>
       </a>
 
       <nav aria-label="Разделы главной страницы" class="hl-nav">
@@ -265,13 +265,22 @@
   </main>
 
   <footer class="hl-footer">
-    <div class="hl-shell hl-footer-row">
-      <div class="hl-brand hl-brand-sm">
-        <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="22" height="22">
-        <span>Hushly</span>
-        <small>Анонимный обмен подарками</small>
+    <div class="hl-shell hl-footer-grid">
+      <div class="hl-footer-brand">
+        <a href="/" class="hl-brand" aria-label="Hushly — на главную">
+          <img src="{{ url_for('static', filename='images/hushly-logo.svg') }}" alt="" width="40" height="40">
+          <span class="hl-wordmark">Hushly</span>
+        </a>
+        <p>Дарите радость. Храните тайну.<br>Тайный Санта для команды, друзей и семьи.</p>
       </div>
-      <nav aria-label="Ссылки футера" class="hl-footer-nav">
+      <nav aria-label="Разделы" class="hl-footer-col">
+        <p class="hl-footer-title">Разделы</p>
+        <a href="#features">Возможности</a>
+        <a href="#how-it-works">Как это работает</a>
+        <a href="#privacy">Приватность</a>
+      </nav>
+      <nav aria-label="Аккаунт" class="hl-footer-col">
+        <p class="hl-footer-title">Аккаунт</p>
         {% if is_auth %}
           <a href="/groups">Мои группы</a>
           <a href="/groups/new">Новая группа</a>
@@ -281,6 +290,10 @@
           <a href="/register">Регистрация</a>
         {% endif %}
       </nav>
+    </div>
+    <div class="hl-shell hl-footer-bottom">
+      <span>© 2026 Hushly</span>
+      <span>{{ icon('lock', 14) }} Пары защищены на сервере · Бюджет в тенге</span>
     </div>
   </footer>
 </div>

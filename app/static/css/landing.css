@@ -96,7 +96,17 @@
   background: color-mix(in srgb, var(--hl-bg) 72%, transparent);
   backdrop-filter: blur(14px) saturate(1.2);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  border-bottom: 1px solid var(--hl-border);
+}
+
+/* Gold hairline that fades out at both ends. */
+.hl-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--hl-border-strong) 20%, rgba(215, 183, 122, 0.7) 50%, var(--hl-border-strong) 80%, transparent);
 }
 
 .hl-header-row {
@@ -104,35 +114,75 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  min-height: 4rem;
+  min-height: 4.5rem;
 }
 
 .hl-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
   color: var(--hl-ink);
-  font-size: 1.125rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
   text-decoration: none;
 }
 
-.hl-brand img { border-radius: 7px; }
+.hl-brand img { transition: rotate 0.4s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.3s ease; }
+.hl-brand:hover img { rotate: -8deg; filter: drop-shadow(0 0 10px rgba(215, 183, 122, 0.55)); }
+
+/* Wordmark: serif italic echoes the "Храните тайну." headline; the gold dot is the brand accent. */
+.hl-wordmark {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.6rem;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+@media (max-width: 479px) {
+  .hl-wordmark { font-size: 1.35rem; }
+  .hl-header .hl-brand img { width: 32px; height: 32px; }
+}
+
+.hl-wordmark::after {
+  content: "";
+  display: inline-block;
+  width: 0.2em;
+  height: 0.2em;
+  margin-left: 0.08em;
+  border-radius: 50%;
+  background: var(--hl-gold);
+  box-shadow: 0 0 8px rgba(215, 183, 122, 0.8);
+}
 
 .hl-nav { display: none; gap: 0.25rem; }
 
 .hl-nav a,
-.hl-footer-nav a {
+.hl-footer-col a {
   color: var(--hl-ink-2);
   font-size: 0.9375rem;
   text-decoration: none;
   transition: color 0.2s ease;
 }
 
-.hl-nav a { padding: 0.5rem 0.85rem; border-radius: 999px; }
+.hl-nav a { position: relative; padding: 0.5rem 0.9rem; }
+
+.hl-nav a::after {
+  content: "";
+  position: absolute;
+  left: 0.9rem;
+  right: 0.9rem;
+  bottom: 0.25rem;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--hl-gold);
+  scale: 0 1;
+  transition: scale 0.3s ease;
+}
+
+.hl-nav a:hover::after { scale: 1 1; }
 .hl-nav a:hover,
-.hl-footer-nav a:hover { color: var(--hl-ink); }
+.hl-footer-col a:hover { color: var(--hl-ink); }
 
 @media (min-width: 960px) {
   .hl-nav { display: flex; }
@@ -903,11 +953,55 @@
 .hl-final-inner .hl-actions { margin-top: 2.25rem; }
 
 /* Footer */
-.hl-footer { padding: 2rem 0; border-top: 1px solid var(--hl-border); }
-.hl-footer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
-.hl-brand-sm { font-size: 1rem; }
-.hl-brand-sm small { color: var(--hl-muted); font-size: 0.8125rem; font-weight: 400; }
-.hl-footer-nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.hl-footer {
+  position: relative;
+  padding: 4rem 0 1.5rem;
+  background: linear-gradient(180deg, transparent, light-dark(rgba(35, 91, 70, 0.06), rgba(0, 0, 0, 0.25)));
+}
+
+.hl-footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(215, 183, 122, 0.6), transparent);
+}
+
+.hl-footer-grid { display: grid; gap: 2.5rem; }
+
+@media (min-width: 768px) {
+  .hl-footer-grid { grid-template-columns: 2fr 1fr 1fr; }
+}
+
+.hl-footer-brand p { margin: 1rem 0 0; max-width: 22rem; color: var(--hl-muted); font-size: 0.9375rem; line-height: 1.6; }
+
+.hl-footer-col { display: flex; flex-direction: column; align-items: flex-start; gap: 0.65rem; }
+
+.hl-footer-title {
+  margin: 0 0 0.25rem;
+  color: var(--hl-gold-ink);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hl-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--hl-border);
+  color: var(--hl-muted);
+  font-size: 0.8125rem;
+}
+
+.hl-footer-bottom span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.hl-footer-bottom svg { color: var(--hl-gold-ink); }
 
 /* Motion. Everything below runs only with html.hl-fx (effects on). */
 .hl-fx .hl-garland span::after { animation: hl-glow 2.8s ease-in-out infinite; }

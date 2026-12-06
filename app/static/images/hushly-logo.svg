@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Hushly">
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="#102E25"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="16.25" fill="none" stroke="#D7B77A" stroke-opacity=".5" stroke-width="1.5"/>
+  <path d="M32 24.5C27.5 15 18.5 15.5 20.5 21.5C21.5 24.5 27 25 32 24.5Z" fill="#D7B77A"/>
+  <path d="M32 24.5C36.5 15 45.5 15.5 43.5 21.5C42.5 24.5 37 25 32 24.5Z" fill="#D7B77A"/>
+  <rect x="17" y="31" width="30" height="20" rx="3.5" fill="#D7B77A"/>
+  <rect x="17" y="31" width="30" height="3" fill="#9C7B3F" opacity=".55"/>
+  <rect x="14" y="24" width="36" height="9" rx="3" fill="#EBD3A0"/>
+  <circle cx="32" cy="24" r="2.6" fill="#F7E6BD"/>
+  <circle cx="32" cy="39.5" r="3.6" fill="#102E25"/>
+  <path d="M30.2 41.5H33.8L34.9 47.5H29.1Z" fill="#102E25"/>
+  <path d="M50 9.5C50.4 12.3 51.2 13.1 54 13.5C51.2 13.9 50.4 14.7 50 17.5C49.6 14.7 48.8 13.9 46 13.5C48.8 13.1 49.6 12.3 50 9.5Z" fill="#F3DFAE"/>
+</svg>
