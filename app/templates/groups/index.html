@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
 {% from "partials/components.html" import badge, button, empty_state %}
 
 {% set active_nav = 'groups' %}
@@ -16,7 +17,7 @@
     <div class="flex flex-col gap-2">
       <h1>Мои группы</h1>
       <p class="max-w-xl text-sm text-[var(--ink-secondary)]">
-        Все ваши обмены подарками в одном месте. Можно организовать свою группу и одновременно участвовать в нескольких других.
+        Ваши обмены подарками и их текущий статус.
       </p>
     </div>
 
@@ -31,7 +32,7 @@
       <span class="tabular-nums text-2xl font-semibold text-[var(--ink)]">{{ total_count }}</span>
     </div>
     <div class="n-metric-cell">
-      <span class="text-xs font-medium text-[var(--ink-muted)]">Ожидают жеребьёвки</span>
+      <span class="text-xs font-medium text-[var(--ink-muted)]">До жеребьёвки</span>
       <span class="tabular-nums text-2xl font-semibold text-[var(--ink)]">{{ open_count }}</span>
     </div>
     <div class="n-metric-cell">
@@ -43,39 +44,33 @@
   <section class="flex flex-col gap-3.5" aria-labelledby="groups-list-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <h2 id="groups-list-heading">Список групп</h2>
-      <span class="tabular-nums text-xs text-[var(--ink-muted)]">Показано: {{ total_count }}</span>
     </div>
 
     {% if group_list %}
-      <div class="n-table-wrap">
-        <table class="n-table">
-          <caption class="visually-hidden">Ваши группы обмена подарками</caption>
-          <thead>
-            <tr>
-              <th scope="col">Название</th>
-              <th scope="col">Статус</th>
-              <th scope="col">Роль</th>
-              <th scope="col" class="text-end">Действие</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for item in group_list %}
-              <tr>
-                <td class="font-medium">{{ item.name }}</td>
-                <td>
-                  {{ badge(item.status, variant='peach' if item.status == 'OPEN' else ('mint' if item.status == 'COMPLETED' else 'sky')) }}
-                </td>
-                <td>
-                  {{ badge('Организатор' if item.my_role == 'organizer' else 'Участник', variant='neutral') }}
-                </td>
-                <td class="text-end">
-                  <a href="/groups/{{ item.id }}" class="font-medium">Открыть</a>
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% set statuses = {
+        'OPEN': ('До жеребьёвки', 'peach'),
+        'DRAWN': ('Пары назначены', 'sky'),
+        'EXCHANGE': ('Вручение', 'mint'),
+        'COMPLETED': ('Завершена', 'neutral')
+      } %}
+      <ul class="n-group-grid m-0 list-none p-0">
+        {% for item in group_list %}
+          {% set status = statuses.get(item.status, (item.status, 'neutral')) %}
+          <li class="flex min-w-0">
+            <a href="/groups/{{ item.id }}" class="n-card n-group-tile w-full">
+              <span class="flex items-center justify-between gap-2">
+                <span class="n-group-emblem">{{ icon('gift', 18) }}</span>
+                <span class="text-[var(--ink-muted)]">{{ icon('arrow-right', 16) }}</span>
+              </span>
+              <span class="n-group-tile-name" title="{{ item.name }}">{{ item.name }}</span>
+              <span class="n-group-meta">
+                {{ badge(status[0], variant=status[1]) }}
+                <span class="text-xs text-[var(--ink-muted)]">{{ 'Организатор' if item.my_role == 'organizer' else 'Участник' }}</span>
+              </span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
     {% else %}
       {{ empty_state(
         title='Групп пока нет',

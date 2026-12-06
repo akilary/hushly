@@ -23,7 +23,7 @@
     <form
       method="post"
       action="{{ grp_prefix }}/exclusions"
-      hx-post="{{ grp_prefix }}/exclusions"
+      hx-sync="this:drop" hx-post="{{ grp_prefix }}/exclusions"
       hx-target="#exclusions-fragment"
       hx-swap="outerHTML"
       hx-indicator="#exclusions-add-spinner, #exclusions-loading"
@@ -76,7 +76,7 @@
             <form
               method="post"
               action="{{ grp_prefix }}/exclusions/{{ ex.id }}/delete"
-              hx-post="{{ grp_prefix }}/exclusions/{{ ex.id }}/delete"
+              hx-sync="this:drop" hx-post="{{ grp_prefix }}/exclusions/{{ ex.id }}/delete"
               hx-target="#exclusions-fragment"
               hx-swap="outerHTML"
               hx-indicator="#exclusions-loading"
@@ -86,7 +86,7 @@
               <button
                 type="submit"
                 class="n-btn n-btn-ghost n-btn-sm text-[var(--error-fg)]"
-                aria-label="Удалить исключение {{ ex.member_a_name }} и {{ ex.member_b_name }}"
+                data-tooltip="Удалить исключение" aria-label="Удалить исключение {{ ex.member_a_name }} и {{ ex.member_b_name }}"
               >
                 Удалить
               </button>

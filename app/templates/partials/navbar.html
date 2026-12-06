@@ -1,160 +1,87 @@
 {% from "partials/icons.html" import icon %}
 {% from "partials/components.html" import avatar %}
-{%- set is_auth = current_user is defined and current_user and current_user.is_authenticated -%}
-{%- set page = active_nav if active_nav is defined else '' -%}
-{%- set unread_total = unread_notifications_count if unread_notifications_count is defined and unread_notifications_count else 0 -%}
-{%- set user_name = (current_user.display_name if is_auth and current_user.display_name else '') -%}
-{%- set user_avatar = (current_user.avatar_key if is_auth and current_user.avatar_key else None) -%}
-{%- set g_urls = group_urls if group_urls is defined and group_urls else {} -%}
-{%- set brand_href = home_url if home_url is defined and home_url else ('/groups' if is_auth else '/login') -%}
-{%- set has_landing = home_url is defined and home_url == '/' -%}
-{%- set notif_href = notifications_url if notifications_url is defined and notifications_url else None -%}
+{% set is_auth = current_user is defined and current_user and current_user.is_authenticated %}
+{% set page = active_nav if active_nav is defined else '' %}
+{% set unread_total = unread_notifications_count|default(0) %}
+{% set g_urls = group_urls|default({}) %}
+{% set brand_href = home_url|default('/') or '/' %}
+{% set notif_href = notifications_url|default('/notifications') or '/notifications' %}
+
+{% macro side_link(href, name, glyph, label, count=0) %}
+  <a href="{{ href }}" class="n-side-link" aria-label="{{ label }}{% if count %}, непрочитанных: {{ count }}{% endif %}" data-side-tooltip="{{ label }}"
+     {% if page == name %}aria-current="page"{% endif %}>
+    <span class="n-side-icon">{{ icon(glyph, 17) }}</span>
+    <span class="n-side-label">{{ label }}</span>
+    {% if count %}
+      <span class="n-side-counter" aria-hidden="true">{{ '99+' if count > 99 else count }}</span>
+    {% endif %}
+  </a>
+{% endmacro %}
 
 {% macro sidebar_body(in_drawer=False) %}
-  <div class="n-snow-zone flex min-h-14 items-center justify-between gap-2 px-3.5 py-2.5">
-    <div class="n-snow-layer" aria-hidden="true">
-      <span class="n-flake" style="--x:12%;--size:3px;--dur:5.8s;--delay:0s;--drift:6px;--fall:54px;--alpha:0.75;"></span>
-      <span class="n-flake" style="--x:31%;--size:2.5px;--dur:7.2s;--delay:1.4s;--drift:-5px;--fall:54px;--alpha:0.65;"></span>
-      <span class="n-flake" style="--x:52%;--size:3.5px;--dur:6.4s;--delay:2.8s;--drift:7px;--fall:54px;--alpha:0.8;"></span>
-      <span class="n-flake" style="--x:71%;--size:2.5px;--dur:8.0s;--delay:0.8s;--drift:-6px;--fall:54px;--alpha:0.6;"></span>
-      <span class="n-flake" style="--x:88%;--size:3px;--dur:6.9s;--delay:3.6s;--drift:4px;--fall:54px;--alpha:0.7;"></span>
-    </div>
-
-    <a href="{{ brand_href }}" class="relative z-[1] flex min-w-0 items-center gap-2.5 text-[var(--ink)] no-underline hover:text-[var(--ink-deep)]">
-      <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="24" height="24" class="shrink-0 rounded-[5px]">
-      <span class="min-w-0 truncate text-sm font-semibold tracking-tight">Hushly</span>
+  <div class="n-side-head">
+    <a href="{{ brand_href }}" class="n-side-brand" aria-label="Hushly — главная" data-side-tooltip="Главная">
+      <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="32" height="32">
+      <span class="n-side-label">Hushly</span>
     </a>
-
     {% if in_drawer %}
-      <button type="button" class="n-btn n-btn-ghost n-btn-sm relative z-[1] px-1.5" data-drawer-close aria-label="Закрыть меню" autofocus>
-        {{ icon('x', 17) }}
+      <button type="button" class="n-side-toggle" data-drawer-close aria-label="Закрыть меню" data-tooltip="Закрыть меню" autofocus>
+        {{ icon('x', 18) }}
       </button>
     {% else %}
-      <button
-        type="button"
-        class="n-btn n-btn-ghost n-btn-sm relative z-[1] min-h-[30px] min-w-[30px] px-1.5 text-[var(--ink-muted)]"
-        data-sidebar-toggle
-        aria-label="Свернуть боковую панель"
-        aria-expanded="true"
-        aria-controls="desktop-sidebar"
-      >
-        {{ icon('panel-left', 15) }}
+      <button type="button" class="n-side-toggle" data-sidebar-toggle aria-label="Свернуть боковую панель"
+              data-tooltip="Свернуть панель" aria-expanded="true" aria-controls="desktop-sidebar">
+        {{ icon('panel-left', 17) }}
       </button>
     {% endif %}
   </div>
 
-  <nav aria-label="{{ 'Мобильное меню' if in_drawer else 'Рабочее пространство' }}" class="flex flex-1 flex-col gap-4 px-2.5 py-3">
-    <div class="flex flex-col gap-0.5">
-      <p class="n-side-section">Рабочее пространство</p>
-      <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
-        {% if has_landing %}
-          <li>
-            <a href="/" class="n-side-link" {% if page == 'landing' %}aria-current="page"{% endif %}>
-              <span class="inline-flex items-center gap-2.5">{{ icon('home', 16) }}<span>Главная</span></span>
-            </a>
-          </li>
-        {% else %}
-          <li>
-            <span class="n-side-link cursor-not-allowed opacity-50" aria-disabled="true" title="Главная страница скоро появится">
-              <span class="inline-flex items-center gap-2.5">{{ icon('home', 16) }}<span>Главная</span></span>
-              <span class="n-side-counter">Скоро</span>
-            </span>
-          </li>
-        {% endif %}
-        <li>
-          <a href="/groups" class="n-side-link" {% if page == 'groups' %}aria-current="page"{% endif %}>
-            <span class="inline-flex items-center gap-2.5">{{ icon('users', 16) }}<span>Мои группы</span></span>
-          </a>
-        </li>
-        <li>
-          <a href="/groups/new" class="n-side-link" {% if page == 'groups_new' %}aria-current="page"{% endif %}>
-            <span class="inline-flex items-center gap-2.5">{{ icon('plus', 16) }}<span>Новая группа</span></span>
-          </a>
-        </li>
-        <li>
-          {% if notif_href %}
-            <a href="{{ notif_href }}" class="n-side-link" {% if page == 'notifications' %}aria-current="page"{% endif %}>
-              <span class="inline-flex items-center gap-2.5">{{ icon('bell', 16) }}<span>Уведомления</span></span>
-              <span class="n-side-counter" aria-label="Непрочитанных: {{ unread_total }}">{{ unread_total }}</span>
-            </a>
-          {% else %}
-            <span class="n-side-link cursor-not-allowed opacity-50" aria-disabled="true" title="Уведомления появятся на следующем этапе">
-              <span class="inline-flex items-center gap-2.5">{{ icon('bell', 16) }}<span>Уведомления</span></span>
-              <span class="n-side-counter">Скоро</span>
-            </span>
-          {% endif %}
-        </li>
-      </ul>
-    </div>
-
-    {% if g_urls %}
-      <div class="flex flex-col gap-0.5">
-        <p class="n-side-section">Разделы обмена</p>
-        <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
-          {% set group_nav_items = [
+  <nav aria-label="{{ 'Мобильное меню' if in_drawer else 'Рабочее пространство' }}" class="n-side-nav">
+    {{ side_link('/', 'landing', 'home', 'Главная') }}
+    {% if is_auth %}
+      {{ side_link('/groups', 'groups', 'users', 'Мои группы') }}
+      {{ side_link('/groups/new', 'groups_new', 'plus', 'Новая группа') }}
+      {{ side_link(notif_href, 'notifications', 'bell', 'Уведомления', unread_total) }}
+      {% if g_urls %}
+        <div class="n-side-group">
+          <p class="n-side-section">В этой группе</p>
+          {% for key, nav_name, glyph, label in [
             ('detail', 'group_detail', 'calendar', 'Событие и состав'),
             ('wishlist', 'wishlist', 'list', 'Мой вишлист'),
             ('recipient', 'recipient', 'gift', 'Мой получатель'),
             ('chat', 'chat', 'chat', 'Анонимный чат'),
             ('progress', 'progress', 'chart', 'Прогресс обмена')
-          ] %}
-          {% for key, nav_name, ico, label in group_nav_items %}
-            <li>
-              {% if g_urls.get(key) %}
-                <a href="{{ g_urls.get(key) }}" class="n-side-link" {% if page == nav_name %}aria-current="page"{% endif %}>
-                  <span class="inline-flex items-center gap-2.5">{{ icon(ico, 16) }}<span>{{ label }}</span></span>
-                </a>
-              {% else %}
-                <span class="n-side-link cursor-not-allowed opacity-50" aria-disabled="true" title="Раздел скоро появится">
-                  <span class="inline-flex items-center gap-2.5">{{ icon(ico, 16) }}<span>{{ label }}</span></span>
-                  <span class="n-side-counter">Скоро</span>
-                </span>
-              {% endif %}
-            </li>
+          ] if g_urls.get(key) %}
+            {{ side_link(g_urls.get(key), nav_name, glyph, label) }}
           {% endfor %}
-        </ul>
-      </div>
+        </div>
+      {% endif %}
     {% endif %}
-
-    <div class="flex flex-col gap-0.5">
-      <p class="n-side-section">Аккаунт</p>
-      <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
-        <li>
-          <a href="/profile" class="n-side-link" {% if page == 'profile' %}aria-current="page"{% endif %}>
-            <span class="inline-flex items-center gap-2.5">{{ icon('user', 16) }}<span>Профиль и тема</span></span>
-          </a>
-        </li>
-      </ul>
-    </div>
   </nav>
 
-  <div class="mt-auto flex flex-col gap-1 border-t border-[var(--border-hairline)] p-2.5">
+  <div class="n-side-account">
     {% if is_auth %}
-      <a href="/profile" class="n-side-link">
-        <span class="flex min-w-0 items-center gap-2">
-          {{ avatar(user_avatar, size='sm') }}
-          <span class="truncate">{{ user_name if user_name else 'Профиль' }}</span>
-        </span>
+      <a href="/profile" class="n-side-link" aria-label="Профиль" data-side-tooltip="Профиль"
+         {% if page == 'profile' %}aria-current="page"{% endif %}>
+        <span class="n-side-icon">{{ avatar(current_user.avatar_key, size='sm') }}</span>
+        <span class="n-side-label truncate">{{ current_user.display_name or 'Профиль' }}</span>
       </a>
       <form method="post" action="/logout">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-        <button type="submit" class="n-side-link w-full cursor-pointer border-0 bg-transparent text-left">
-          <span class="inline-flex items-center gap-2.5">{{ icon('logout', 16) }}<span>Выйти</span></span>
+        <button type="submit" class="n-side-link w-full" aria-label="Выйти" data-side-tooltip="Выйти">
+          <span class="n-side-icon">{{ icon('logout', 17) }}</span>
+          <span class="n-side-label">Выйти</span>
         </button>
       </form>
     {% else %}
-      <a href="/login" class="n-side-link" {% if page == 'login' %}aria-current="page"{% endif %}>
-        <span class="inline-flex items-center gap-2.5">{{ icon('user', 16) }}<span>Вход</span></span>
-      </a>
-      <a href="/register" class="n-side-link" {% if page == 'register' %}aria-current="page"{% endif %}>
-        <span class="inline-flex items-center gap-2.5">{{ icon('plus', 16) }}<span>Регистрация</span></span>
-      </a>
+      {{ side_link('/login', 'login', 'user', 'Вход') }}
+      {{ side_link('/register', 'register', 'plus', 'Регистрация') }}
     {% endif %}
   </div>
 {% endmacro %}
 
 <aside id="desktop-sidebar" class="n-sidebar" aria-label="Боковая панель">
-  {{ sidebar_body(in_drawer=False) }}
+  {{ sidebar_body() }}
 </aside>
 
 <dialog id="mobile-nav-dialog" class="n-drawer" aria-label="Меню навигации">
@@ -166,28 +93,27 @@
 </dialog>
 
 <nav aria-label="Нижняя навигация" class="n-bottom-nav">
-  <a href="/groups" class="n-bottom-link" {% if page in ('groups', 'group_detail', 'wishlist', 'recipient', 'chat', 'progress') %}aria-current="page"{% endif %}>
-    {{ icon('users', 19) }}
-    <span>Группы</span>
-  </a>
-  <a href="/groups/new" class="n-bottom-link" {% if page == 'groups_new' %}aria-current="page"{% endif %}>
-    {{ icon('plus', 19) }}
-    <span>Создать</span>
-  </a>
-  {% if notif_href %}
-    <a href="{{ notif_href }}" class="n-bottom-link" {% if page == 'notifications' %}aria-current="page"{% endif %}>
-      {{ icon('bell', 19) }}
-      <span class="n-bottom-badge" aria-label="Непрочитанных: {{ unread_total }}">{{ unread_total }}</span>
-      <span>События</span>
-    </a>
+  {% if is_auth %}
+    {% set bottom_items = [
+      ('/groups', ('groups', 'group_detail', 'wishlist', 'recipient', 'chat', 'progress'), 'users', 'Группы'),
+      ('/groups/new', ('groups_new',), 'plus', 'Создать'),
+      (notif_href, ('notifications',), 'bell', 'Уведомления'),
+      ('/profile', ('profile',), 'user', 'Профиль')
+    ] %}
   {% else %}
-    <span class="n-bottom-link cursor-not-allowed opacity-50" aria-disabled="true" title="Уведомления скоро появятся">
-      {{ icon('bell', 19) }}
-      <span>События</span>
-    </span>
+    {% set bottom_items = [
+      ('/', ('landing',), 'home', 'Главная'),
+      ('/login', ('login',), 'user', 'Вход'),
+      ('/register', ('register',), 'plus', 'Регистрация')
+    ] %}
   {% endif %}
-  <a href="/profile" class="n-bottom-link" {% if page == 'profile' %}aria-current="page"{% endif %}>
-    {{ icon('user', 19) }}
-    <span>Профиль</span>
-  </a>
+  {% for href, sections, glyph, label in bottom_items %}
+    <a href="{{ href }}" class="n-bottom-link" {% if page in sections %}aria-current="page"{% endif %}>
+      {{ icon(glyph, 19) }}
+      {% if glyph == 'bell' and unread_total %}
+        <span class="n-bottom-badge" aria-label="Непрочитанных: {{ unread_total }}">{{ '99+' if unread_total > 99 else unread_total }}</span>
+      {% endif %}
+      <span>{{ label }}</span>
+    </a>
+  {% endfor %}
 </nav>

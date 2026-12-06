@@ -46,7 +46,7 @@
     <form
       method="post"
       action="{{ invite_action if invite_action is defined else '/groups/empty/invite' }}"
-      hx-post="{{ invite_action if invite_action is defined else '/groups/empty/invite' }}"
+      hx-sync="this:drop" hx-post="{{ invite_action if invite_action is defined else '/groups/empty/invite' }}"
       hx-target="#invite-fragment"
       hx-swap="outerHTML"
       hx-indicator="#invite-btn-spinner, #invite-loading"
@@ -71,7 +71,7 @@
       <form
         method="post"
         action="{{ invite_revoke_action if invite_revoke_action is defined else '/groups/empty/invite/revoke' }}"
-        hx-post="{{ invite_revoke_action if invite_revoke_action is defined else '/groups/empty/invite/revoke' }}"
+        hx-sync="this:drop" hx-post="{{ invite_revoke_action if invite_revoke_action is defined else '/groups/empty/invite/revoke' }}"
         hx-target="#invite-fragment"
         hx-swap="outerHTML"
         hx-indicator="#invite-revoke-spinner, #invite-loading"

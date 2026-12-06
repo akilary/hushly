@@ -1,9 +1,9 @@
 {% from "partials/components.html" import alert %}
 {% set messages = get_flashed_messages(with_categories=true) if get_flashed_messages is defined else [] %}
-{% if messages %}
-  <div class="mb-4 space-y-2.5" aria-live="polite">
-    {% for category, message in messages %}
-      {{ alert(message, variant=category, dismissible=True) }}
-    {% endfor %}
-  </div>
-{% endif %}
+{% for category, message in messages %}
+  {% if category in ('success', 'info', 'message') %}
+    <div data-flash-toast="{{ category }}" class="n-alert n-alert-{{ 'success' if category == 'success' else 'info' }}" role="status">{{ message }}</div>
+  {% else %}
+    {{ alert(message, variant=category, dismissible=True) }}
+  {% endif %}
+{% endfor %}

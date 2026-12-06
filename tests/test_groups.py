@@ -123,7 +123,7 @@ def test_create_group_assigns_organizer_and_renders_index_and_detail(groups_app:
     assert detail_resp.status_code == 200
     detail_html = detail_resp.get_data(as_text=True)
     assert "Отдел продукта" in detail_html
-    assert "10 000 KZT" in detail_html
+    assert "10 000 ₸" in detail_html
     assert "20.12.2026, 18:00" in detail_html
     assert "28.12.2026, 19:00" in detail_html
     assert "Алиса" in detail_html
@@ -144,6 +144,9 @@ def test_create_group_assigns_organizer_and_renders_index_and_detail(groups_app:
         ("Группа", "Infinity", "2026-12-20T18:00", "2026-12-28T19:00"),
         ("Группа", "-Infinity", "2026-12-20T18:00", "2026-12-28T19:00"),
         ("Группа", "10000000000", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "1e5", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "1500,505", "2026-12-20T18:00", "2026-12-28T19:00"),
+        ("Группа", "1 50,00", "2026-12-20T18:00", "2026-12-28T19:00"),
         ("Группа", "10.001", "2026-12-20T18:00", "2026-12-28T19:00"),
         ("Группа", "0.001", "2026-12-20T18:00", "2026-12-28T19:00"),
         ("Группа", "100_000", "2026-12-20T18:00", "2026-12-28T19:00"),
@@ -173,7 +176,16 @@ def test_create_group_validation_returns_422(
         assert db.session.execute(db.select(Group)).scalars().all() == []
 
 
-@pytest.mark.parametrize("budget_raw, expected", [("0.01", Decimal("0.01")), ("5 000.50", Decimal("5000.50")), ("9999999999.99", Decimal("9999999999.99"))])
+@pytest.mark.parametrize(
+    "budget_raw, expected",
+    [
+        ("0.01", Decimal("0.01")),
+        ("5 000.50", Decimal("5000.50")),
+        ("1500,50", Decimal("1500.50")),
+        ("15 000,5", Decimal("15000.50")),
+        ("9999999999.99", Decimal("9999999999.99")),
+    ],
+)
 def test_create_group_accepts_boundary_budgets(groups_app: Flask, budget_raw: str, expected: Decimal) -> None:
     """Проверяет допустимые граничные значения бюджета по модели Group"""
     client = groups_app.test_client()
@@ -394,7 +406,7 @@ def test_join_preview_for_guest_and_unauthenticated_access(groups_app: Flask) ->
     assert preview.status_code == 200
     preview_html = preview.get_data(as_text=True)
     assert "Тайный обмен" in preview_html
-    assert "7 500 KZT" in preview_html
+    assert "7 500 ₸" in preview_html
     assert f"/login?next=/join/{invite_token}" in preview_html
     assert "Вступить в группу" not in preview_html
 
@@ -685,9 +697,9 @@ def test_unimplemented_links_are_inactive_and_budget_attrs_match_server(groups_a
     group_id = _extract_group_id(_create_group(client))
 
     new_html = client.get("/groups/new").get_data(as_text=True)
-    assert 'min="0.01"' in new_html
-    assert 'max="9999999999.99"' in new_html
-    assert 'step="0.01"' in new_html
+    assert 'data-min="0.01"' in new_html
+    assert 'data-max="9999999999.99"' in new_html
+    assert 'data-step="1000"' in new_html
     assert 'inputmode="decimal"' in new_html
 
     for path in ("/groups", f"/groups/{group_id}", "/profile"):
@@ -700,3 +712,11 @@ def test_unimplemented_links_are_inactive_and_budget_attrs_match_server(groups_a
     assert f'href="/groups/{group_id}/wishlist"' in detail_html
     assert f'href="/groups/{group_id}/chats"' in detail_html
     assert f'href="/groups/{group_id}/progress"' in detail_html
+
+
+def test_guest_navigation_has_no_notifications(groups_app: Flask) -> None:
+    html = groups_app.test_client().get("/login").get_data(as_text=True)
+    assert 'href="/notifications"' not in html
+    assert "Уведомления" not in html
+    assert "Скоро" not in html
+    assert 'href="/register"' in html

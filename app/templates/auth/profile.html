@@ -153,7 +153,7 @@
   <div class="n-modal-box">
     <div class="flex items-start justify-between gap-3">
       <h2 id="delete-account-dialog-title" class="text-base font-semibold text-[var(--ink)]">Удалить аккаунт?</h2>
-      <button type="button" class="n-btn n-btn-ghost n-btn-sm -m-1.5 px-1.5" data-dialog-close aria-label="Закрыть окно">
+      <button type="button" class="n-btn n-btn-ghost n-btn-sm -m-1.5 px-1.5" data-dialog-close data-tooltip="Закрыть окно" aria-label="Закрыть окно">
         {{ icon('x', 16) }}
       </button>
     </div>
@@ -193,7 +193,7 @@
         client_error_text='Введите пароль.'
       ) }}
       <div class="flex flex-wrap justify-end gap-2.5">
-        <button type="button" class="n-btn n-btn-secondary n-btn-sm" data-dialog-close>Отмена</button>
+        <button type="button" class="n-btn n-btn-secondary n-btn-sm" data-dialog-close data-tooltip="Закрыть окно">Отмена</button>
         <button type="submit" class="n-btn n-btn-sm n-btn-danger">Удалить аккаунт</button>
       </div>
     </form>

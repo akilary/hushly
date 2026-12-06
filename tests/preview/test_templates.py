@@ -167,7 +167,7 @@ class PreviewTemplatesTest(unittest.TestCase):
 
         groups_html = self.client.get("/groups").get_data(as_text=True)
         self.assertIn("Групп пока нет", groups_html)
-        self.assertIn("Показано: 0", groups_html)
+        self.assertIn('aria-label="Сводка по группам"', groups_html)
         self.assertIn("n-bottom-nav", groups_html)
         self.assertIn("data-sidebar-toggle", groups_html)
         self.assertIn('id="n-toast-stack"', groups_html)
