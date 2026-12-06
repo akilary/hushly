@@ -225,3 +225,17 @@ __marimo__/
 # Node.js / Frontend
 node_modules/
 npm-debug.log*
+
+# Внутренние материалы разработки: хранятся локально, в публикацию не входят
+/PROJECT_STATE.md
+/AGENTS.md
+/CLAUDE.md
+/skills-lock.json
+/.ai-workspace/
+/.claude/
+/.codex/
+/.agents/
+/.agent/
+/.github/copilot-instructions.md
+/docs/*
+!/docs/screenshots/
