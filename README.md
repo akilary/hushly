@@ -169,6 +169,6 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }   # существу�
 
 ## Авторы и лицензия
 
-Разработка: команда Hushly. В разработке использовались ИИ-инструменты (Claude, Codex, ChatGPT, Copilot); авторы отвечают за итоговый код.
+Разработка: команда Hushly.
 
 Проект распространяется по лицензии [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`), Copyright 2026 Hushly contributors. Сведения о стороннем коде (HTMX, Flatpickr, Tailwind CSS, daisyUI) и зависимостях приведены в [NOTICE](NOTICE); эти компоненты распространяются на условиях собственных лицензий (0BSD и MIT, совместимых с GPLv3), лицензионные заголовки в их файлах сохранены.
