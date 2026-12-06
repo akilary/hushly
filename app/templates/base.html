@@ -19,7 +19,7 @@
   </script>
   <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
   <title>{% block title %}Hushly{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/hushly-mark.svg') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/hushly-logo.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {% block head_extra %}{% endblock %}
 </head>
@@ -49,7 +49,7 @@
           {% set topbar_brand_href = home_url if home_url is defined and home_url else ('/groups' if (current_user is defined and current_user and current_user.is_authenticated) else '/login') %}
           <nav aria-label="Навигационная цепочка" class="flex min-w-0 items-center gap-2 text-sm">
             <a href="{{ topbar_brand_href }}" class="inline-flex shrink-0 items-center gap-2 rounded-md px-1.5 py-1 font-medium text-[var(--ink)] no-underline hover:text-[var(--ink-deep)]">
-              <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="20" height="20" class="relative z-[1] rounded-[4px] lg:hidden">
+              <img src="{{ url_for('static', filename='images/hushly-logo.svg') }}" alt="" width="24" height="24" class="relative z-[1] lg:hidden">
               <span class="relative z-[1]">Hushly</span>
             </a>
             {% if page_crumb is defined and page_crumb %}
@@ -114,6 +114,7 @@
   <script src="{{ url_for('static', filename='vendor/flatpickr/flatpickr.min.js') }}" defer></script>
   <script src="{{ url_for('static', filename='vendor/flatpickr/ru.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/internal.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

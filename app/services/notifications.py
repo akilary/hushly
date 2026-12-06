@@ -86,6 +86,7 @@ def notifications_view(user_id: uuid.UUID, only_unread: bool) -> dict:
         items.append(
             {
                 "id": notification.id,
+                "kind": notification.kind,
                 "type_label": TITLES[notification.kind],
                 "created_at": format_local_dt(notification.created_at),
                 "message": text,

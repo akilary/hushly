@@ -10,7 +10,7 @@
 {% if drop_empty %}<li id="chat-empty" hx-swap-oob="delete"></li>{% endif %}
 {% for message in messages %}
   <li class="flex {{ 'justify-end' if message.is_mine else 'justify-start' }}">
-    <div class="min-w-0 max-w-[85%] rounded-lg border px-3.5 py-2.5 text-sm {{ 'border-transparent bg-[var(--tag-lavender-bg)] text-[var(--tag-lavender-fg)]' if message.is_mine else 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink)]' }}">
+    <div class="n-bubble {{ 'n-bubble-mine' if message.is_mine else 'n-bubble-theirs' }}">
       <p class="whitespace-pre-wrap [overflow-wrap:anywhere]">{{ message.body }}</p>
       <p class="tabular-nums mt-1 text-end text-[11px] opacity-75">
         {{ 'Вы' if message.is_mine else other_label }} · <time datetime="{{ message.created_iso }}">{{ message.created_at }}</time>

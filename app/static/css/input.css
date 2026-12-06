@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "../vendor/flatpickr/flatpickr.min.css";
 @import "./internal.css";
+@import "./workspace.css";
 @source "../../templates";
 @source "../../static/js";
 

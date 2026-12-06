@@ -3,6 +3,8 @@
 {% for category, message in messages %}
   {% if category in ('success', 'info', 'message') %}
     <div data-flash-toast="{{ category }}" class="n-alert n-alert-{{ 'success' if category == 'success' else 'info' }}" role="status">{{ message }}</div>
+    {# Конфетти только после успешной жеребьёвки: это сообщение сервер выдает лишь тогда #}
+    {% if category == 'success' and message.startswith('Жеребьёвка проведена') %}<span data-celebrate hidden></span>{% endif %}
   {% else %}
     {{ alert(message, variant=category, dismissible=True) }}
   {% endif %}

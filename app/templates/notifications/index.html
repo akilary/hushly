@@ -46,24 +46,33 @@
     <h2 id="notifications-feed-heading" class="visually-hidden">Лента уведомлений</h2>
 
     {% if notif_list %}
-      <ul class="m-0 list-none divide-y divide-[var(--border-soft)] rounded-xl border border-[var(--border-hairline)] p-0" role="list">
+      {% set kinds = {
+        'draw_done': ('shuffle', 'gold'),
+        'draw_impossible': ('alert', 'error'),
+        'message': ('chat', 'green'),
+        'exchange_soon': ('gift', 'gold')
+      } %}
+      <ul class="n-notif-list m-0 list-none p-0" role="list">
         {% for n in notif_list %}
-          <li id="notification-{{ n.id }}" class="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
-            <div class="flex min-w-0 flex-col gap-1.5">
-              <div class="flex flex-wrap items-center gap-2">
-                {{ badge(n.type_label if n.type_label else 'Событие', variant='peach' if not n.read_at else 'neutral') }}
-                <span class="tabular-nums text-xs text-[var(--ink-muted)]">{{ n.created_at if n.created_at else '' }}</span>
+          {% set kind = kinds.get(n.kind, ('bell', 'green')) %}
+          <li id="notification-{{ n.id }}" class="n-notif {{ 'is-unread' if not n.read_at else 'is-read' }}">
+            <span class="n-notif-icon n-notif-{{ kind[1] }}" aria-hidden="true">{{ icon(kind[0], 18) }}</span>
+            <div class="n-notif-body">
+              <div class="n-notif-head">
+                <span class="n-notif-title">{{ n.type_label if n.type_label else 'Событие' }}</span>
+                {% if not n.read_at %}<span class="n-notif-dot" aria-label="Не прочитано"></span>{% endif %}
+                <span class="n-notif-time tabular-nums">{{ n.created_at if n.created_at else '' }}</span>
               </div>
-              <p class="break-words text-sm text-[var(--ink)]">{{ n.message }}</p>
+              <p class="n-notif-text">{{ n.message }}</p>
               {% if n.url %}
-                <a href="{{ n.url }}" class="self-start text-sm font-medium">Открыть</a>
+                <a href="{{ n.url }}" class="n-notif-link">Открыть {{ icon('arrow-right', 14) }}</a>
               {% endif %}
             </div>
             {% if not n.read_at %}
-              <form method="post" action="/notifications/{{ n.id }}/read" class="shrink-0">
+              <form method="post" action="/notifications/{{ n.id }}/read" class="n-notif-action">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
                 <input type="hidden" name="filter" value="{{ active_filter }}">
-                <button type="submit" class="n-btn n-btn-secondary n-btn-sm">Прочитано</button>
+                <button type="submit" class="n-btn n-btn-ghost n-btn-sm" data-tooltip="Отметить прочитанным" aria-label="Отметить прочитанным">{{ icon('check', 16) }}</button>
               </form>
             {% endif %}
           </li>

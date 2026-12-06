@@ -57,7 +57,7 @@
         {% for item in group_list %}
           {% set status = statuses.get(item.status, (item.status, 'neutral')) %}
           <li class="flex min-w-0">
-            <a href="/groups/{{ item.id }}" class="n-card n-group-tile w-full">
+            <a href="/groups/{{ item.id }}" class="n-card n-group-tile is-{{ item.status|lower }} w-full" style="--i: {{ loop.index0 }}">
               <span class="flex items-center justify-between gap-2">
                 <span class="n-group-emblem">{{ icon('gift', 18) }}</span>
                 <span class="text-[var(--ink-muted)]">{{ icon('arrow-right', 16) }}</span>
