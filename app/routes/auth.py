@@ -1,20 +1,22 @@
 from __future__ import annotations
 
 import re
+import uuid
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-from flask import Blueprint, Flask, Response, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Flask, Response, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from app.config import DEFAULT_MESSAGE_RETENTION_DAYS
 from app.extensions import db, login_manager
 from app.models import User
 from app.routes.groups import writer_id
 from app.services import account as account_service
-from app.services.account import AccountBusyError, AccountPasswordError
+from app.services.account import AccountBusyError, AccountPasswordError, AccountSuccessorError
 
 bp = Blueprint("auth", __name__)
 
@@ -55,7 +57,28 @@ def _safe_next_url(raw: str | None) -> str | None:
 def _render_profile(profile: dict, **context) -> str:
     """Рендерит профиль с действием удаления аккаунта"""
     delete_action = url_for("auth.delete_account")
-    return render_template("auth/profile.html", profile=profile, delete_action=delete_action, **context)
+    retention_days = current_app.config.get("MESSAGE_RETENTION_DAYS", DEFAULT_MESSAGE_RETENTION_DAYS)
+    return render_template(
+        "auth/profile.html",
+        profile=profile,
+        delete_action=delete_action,
+        succession=account_service.succession_choices(current_user.id),
+        retention_days=retention_days,
+        **context,
+    )
+
+
+def _chosen_successors() -> dict[uuid.UUID, uuid.UUID]:
+    """Читает поля successor_<id группы> формы удаления; нечитаемые значения игнорируются, их проверка — в сервисе"""
+    chosen = {}
+    for name, value in request.form.items():
+        if not name.startswith("successor_"):
+            continue
+        try:
+            chosen[uuid.UUID(name.removeprefix("successor_"))] = uuid.UUID(value)
+        except ValueError:
+            continue
+    return chosen
 
 
 def _profile_view(user: User) -> dict[str, str | None]:
@@ -233,8 +256,8 @@ def delete_account() -> Response | tuple[str, int]:
     """Удаляет аккаунт после подтверждения паролем и завершает сессию"""
     profile = _profile_view(current_user)
     try:
-        account_service.delete_account(writer_id(), request.form.get("password", ""))
-    except AccountPasswordError as error:
+        account_service.delete_account(writer_id(), request.form.get("password", ""), _chosen_successors())
+    except (AccountPasswordError, AccountSuccessorError) as error:
         return _render_profile(profile, form=None, delete_error=str(error)), 422
     except AccountBusyError as error:
         return _render_profile(profile, form=None, delete_error=str(error)), 409

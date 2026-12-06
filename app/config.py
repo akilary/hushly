@@ -11,6 +11,8 @@ DATABASE_DRIVER = "postgresql+psycopg"
 ALLOWED_URL_PARAMETERS = {"sslmode", "sslrootcert", "connect_timeout", "application_name"}
 SECURE_SSL_MODES = {"require", "verify-ca", "verify-full"}
 PLACEHOLDER_KEY_PARTS = ("replace", "change-me", "changeme", "your-secret", "example")
+DEFAULT_MESSAGE_RETENTION_DAYS = 30
+MAX_MESSAGE_RETENTION_DAYS = 3650
 REQUIRED = {"SECRET_KEY": "SECRET_KEY", "SQLALCHEMY_DATABASE_URI": "DATABASE_URL"}
 # Проверяются при запуске worker: ошибка настройки почты не должна останавливать веб-приложение
 MAIL_VARIABLES = (
@@ -103,6 +105,15 @@ def _read_flag(variable: str) -> bool:
     raise ConfigError(f"{variable}: допустимы true или false")
 
 
+def _read_retention_days() -> int:
+    value = os.environ.get("MESSAGE_RETENTION_DAYS", "").strip()
+    if not value:
+        return DEFAULT_MESSAGE_RETENTION_DAYS
+    if not value.isascii() or not value.isdigit() or not 1 <= int(value) <= MAX_MESSAGE_RETENTION_DAYS:
+        raise ConfigError(f"MESSAGE_RETENTION_DAYS: целое число от 1 до {MAX_MESSAGE_RETENTION_DAYS}")
+    return int(value)
+
+
 def _from_environment() -> dict:
     load_dotenv(ENV_FILE)
     secret_key = os.environ.get("SECRET_KEY", "").strip()
@@ -114,8 +125,10 @@ def _from_environment() -> dict:
         _check_working_database(database_url)
     # Включается при развертывании по HTTPS; локально по HTTP cookie иначе не отправится
     secure_cookies = _read_flag("SESSION_COOKIE_SECURE")
+    retention_days = _read_retention_days()
     mail = {name: os.environ.get(name, "").strip() for name in MAIL_VARIABLES}
     return mail | {
+        "MESSAGE_RETENTION_DAYS": retention_days,
         "SECRET_KEY": secret_key,
         "SQLALCHEMY_DATABASE_URI": database_url,
         "SESSION_COOKIE_SECURE": secure_cookies,

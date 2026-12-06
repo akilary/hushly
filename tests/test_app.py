@@ -124,3 +124,18 @@ def test_unknown_secure_cookie_value_is_rejected(environment):
     environment.setenv("SESSION_COOKIE_SECURE", "yes please")
     with pytest.raises(ConfigError, match="SESSION_COOKIE_SECURE"):
         create_app()
+
+
+@pytest.mark.parametrize("value, expected", [(None, 30), ("", 30), ("7", 7), ("3650", 3650)])
+def test_message_retention_setting(environment, value, expected):
+    environment.delenv("MESSAGE_RETENTION_DAYS", raising=False)
+    if value is not None:
+        environment.setenv("MESSAGE_RETENTION_DAYS", value)
+    assert create_app().config["MESSAGE_RETENTION_DAYS"] == expected
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "3651", "30 дней", "1.5", "٣٠"])
+def test_bad_message_retention_is_rejected(environment, value):
+    environment.setenv("MESSAGE_RETENTION_DAYS", value)
+    with pytest.raises(ConfigError, match="MESSAGE_RETENTION_DAYS"):
+        create_app()

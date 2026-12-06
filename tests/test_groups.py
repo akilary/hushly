@@ -11,7 +11,6 @@ import pytest
 from flask import Blueprint, Flask, flash
 from flask.testing import FlaskClient
 from sqlalchemy import event, text
-from sqlalchemy.exc import IntegrityError
 from werkzeug.test import TestResponse
 
 from app.extensions import db
@@ -580,7 +579,7 @@ def test_write_services_rollback_and_keep_session_usable_on_any_error(
         alice = db.session.execute(db.select(User).where(User.email == "alice@example.test")).scalar_one()
         boris = db.session.execute(db.select(User).where(User.email == "boris@example.test")).scalar_one()
 
-        with pytest.raises(IntegrityError):
+        with pytest.raises(group_service.UserGoneError):
             group_service.create_group(
                 uuid.uuid4(),
                 name="Сиротская",

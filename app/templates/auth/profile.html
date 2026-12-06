@@ -135,7 +135,7 @@
     {% endif %}
     <div class="n-card flex flex-col gap-4 border-[var(--error-border)]/60 p-6 sm:flex-row sm:items-center sm:justify-between">
       <p class="max-w-md text-sm text-[var(--ink-secondary)]">
-        Учётные данные и персональный контент будут удалены без восстановления, текущая сессия завершится сразу.
+        Почта, пароль, имя, вишлисты и уведомления будут удалены без восстановления, текущая сессия завершится сразу. Что хранится временно — в окне подтверждения.
       </p>
       <button
         type="button"
@@ -158,11 +158,30 @@
       </button>
     </div>
     <div class="flex flex-col gap-2 text-sm text-[var(--ink-secondary)]">
-      <p>Почта, пароль, имя, аватар, уведомления и вишлисты будут удалены без восстановления. Роль организатора перейдёт участнику, вступившему раньше других.</p>
-      <p>После жеребьёвки пары не меняются: в группе вы останетесь как «Удалённый участник». Анонимные сообщения своему получателю останутся в переписке без имени, если вы не раскрывались, — их удаление выдало бы вас.</p>
+      <p><strong class="font-medium text-[var(--ink)]">Удаляется сразу:</strong> почта, пароль, имя, аватар, уведомления, вишлисты и пожелания; до жеребьёвки — и ваше участие в группах.</p>
+      <p><strong class="font-medium text-[var(--ink)]">Сохраняется временно:</strong> после жеребьёвки пары не меняются, в группе вы останетесь как «Удалённый участник». Сообщения, которые вы писали своему получателю и не раскрывались, остаются без имени: их немедленное удаление выдало бы вас.</p>
+      <p><strong class="font-medium text-[var(--ink)]">Переписка:</strong> через {{ retention_days }} дн. после завершения группы текст всех сообщений удаляется у всех участников. Если вы писали о себе в сообщениях, они хранятся до этого срока.</p>
+      <p><strong class="font-medium text-[var(--ink)]">Вне нашего контроля:</strong> резервные копии хостинга и письма, которые уже отправлены на почту.</p>
     </div>
     <form method="post" action="{{ delete_action }}" class="flex flex-col gap-4">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+      {% if succession %}
+        <fieldset class="flex flex-col gap-3">
+          <legend class="text-sm font-medium text-[var(--ink)]">Новый организатор</legend>
+          <p class="text-xs text-[var(--ink-secondary)]">Вы организуете группы, где остаются другие участники. Выберите, кто продолжит. Новый организатор не получает доступа к парам.</p>
+          {% for item in succession %}
+            <div class="n-field">
+              <label for="successor-{{ item.group_id }}" class="text-xs font-medium text-[var(--ink-secondary)]">Группа «{{ item.group_name }}»</label>
+              <select id="successor-{{ item.group_id }}" name="successor_{{ item.group_id }}" class="n-select text-sm" required>
+                <option value="">Выберите участника</option>
+                {% for member in item.members %}
+                  <option value="{{ member.id }}">{{ member.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endfor %}
+        </fieldset>
+      {% endif %}
       {{ field_input(
         id='delete-password',
         name='password',

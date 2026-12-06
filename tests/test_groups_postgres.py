@@ -8,7 +8,6 @@ import pytest
 from flask import Flask
 from flask_migrate import upgrade
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 
 from app import create_app
 from app.extensions import db
@@ -201,8 +200,8 @@ def test_pg_session_usable_after_integrity_and_unexpected_errors(
     group = _add_group(created_groups, alice.id)
     raw_token, _ = group_service.create_invite(group.id, alice.id)
 
-    # Несуществующий user_id вызывает реальное нарушение FK на PostgreSQL
-    with pytest.raises(IntegrityError):
+    # Несуществующий пользователь (например, удаленный параллельно) дает доменную ошибку, а не нарушение FK
+    with pytest.raises(group_service.UserGoneError):
         group_service.create_group(
             uuid.uuid4(),
             name="Сиротская группа",

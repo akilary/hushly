@@ -2,15 +2,18 @@ import logging
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, exists, or_, select
+from flask import current_app
+from sqlalchemy import and_, exists, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app.extensions import db
-from app.models import Assignment, Group, Membership, Notification, User, utc_now
+from app.config import DEFAULT_MESSAGE_RETENTION_DAYS
+from app.models import Assignment, Group, Membership, Message, Notification, User, utc_now
 from app.services.draw_service import ANONYMIZED_NAME, draw_locked_group
 from app.services.groups import GroupConflictError, GroupNotFoundError, lock_group, progress_counts
 from app.services.notifications import add_notifications
 
+ERASED_BODY = "Сообщение удалено"
 REMINDER_LEAD = timedelta(hours=24)
 COMPLETION_DELAY = timedelta(hours=24)
 PURCHASE_STATUSES = ("DRAWN", "EXCHANGE")
@@ -83,6 +86,38 @@ def advance_group(group_id: uuid.UUID, now: datetime) -> list[str]:
         raise
 
 
+def expired_group_ids(now: datetime, days: int) -> list[uuid.UUID]:
+    unerased = (
+        select(Message.id)
+        .join(Assignment, Assignment.id == Message.assignment_id)
+        .where(Assignment.group_id == Group.id, Message.body != ERASED_BODY)
+    )
+    query = select(Group.id).where(
+        Group.status == "COMPLETED", Group.completed_at <= now - timedelta(days=days), exists(unerased)
+    )
+    ids = db.session.scalars(query.order_by(Group.completed_at, Group.id)).all()
+    db.session.rollback()
+    return list(ids)
+
+
+def erase_group_messages(group_id: uuid.UUID, now: datetime, days: int) -> int:
+    """Единая политика хранения: текст всех сообщений завершенной группы, независимо от удалений аккаунтов"""
+    try:
+        group = lock_group(group_id)
+        # Срок перечитывается под блокировкой (K11); строки и seq остаются, поэтому cursor и polling не ломаются
+        if group is None or group.status != "COMPLETED" or group.completed_at > now - timedelta(days=days):
+            db.session.commit()
+            return 0
+        chats = select(Assignment.id).where(Assignment.group_id == group_id)
+        erase = update(Message).where(Message.assignment_id.in_(chats), Message.body != ERASED_BODY)
+        result = db.session.execute(erase.values(body=ERASED_BODY))
+        db.session.commit()
+        return result.rowcount
+    except Exception:
+        db.session.rollback()
+        raise
+
+
 def run_tick(now: datetime) -> int:
     """Выполняет все наступившие переходы и возвращает число групп, обработка которых не удалась"""
     failed = 0
@@ -96,6 +131,16 @@ def run_tick(now: datetime) -> int:
         else:
             if done:
                 log.info("группа %s: %s", group_id, ", ".join(done))
+    days = current_app.config.get("MESSAGE_RETENTION_DAYS", DEFAULT_MESSAGE_RETENTION_DAYS)
+    for group_id in expired_group_ids(now, days):
+        try:
+            erased = erase_group_messages(group_id, now, days)
+        except Exception as error:
+            log.error("группа %s: очистка переписки, ошибка %s", group_id, type(error).__name__)
+            failed += 1
+        else:
+            if erased:
+                log.info("группа %s: переписка очищена (%d)", group_id, erased)
     return failed
 
 

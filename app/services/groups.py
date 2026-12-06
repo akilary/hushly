@@ -27,6 +27,10 @@ class GroupNotFoundError(GroupError):
     """Группа не найдена или недоступна текущему пользователю"""
 
 
+class UserGoneError(GroupError):
+    """Аккаунт удален параллельным запросом, пока шла операция"""
+
+
 class GroupForbiddenError(GroupError):
     """У пользователя недостаточно прав для действия в группе"""
 
@@ -129,6 +133,17 @@ def lock_group(group_id: uuid.UUID) -> Group | None:
     ).scalar_one_or_none()
 
 
+def lock_user(user_id: uuid.UUID) -> None:
+    """Берет строку пользователя под общей блокировкой после группы
+
+    Параллельное удаление аккаунта держит ее на запись и ждет конца операции, затем перечитывает состав групп;
+    удаленный пользователь дает доменную ошибку, а не нарушение внешнего ключа при вставке членства.
+    """
+    found = db.session.scalar(db.select(User.id).where(User.id == user_id).with_for_update(read=True))
+    if found is None:
+        raise UserGoneError("Аккаунт удален.")
+
+
 def _lock_group_for_organizer(group_id: uuid.UUID, user_id: uuid.UUID) -> Group:
     """Блокирует строку группы и проверяет права организатора и статус OPEN"""
     group = lock_group(group_id)
@@ -220,6 +235,7 @@ def create_group(
         status="OPEN",
     )
     try:
+        lock_user(user_id)
         db.session.add(group)
         db.session.flush()
         db.session.add(Membership(group_id=group.id, user_id=user_id, role="organizer", status="active"))
@@ -439,6 +455,7 @@ def join_group_by_token(
             db.session.commit()
             return group_id, False
 
+        lock_user(user_id)
         db.session.add(Membership(group_id=group_id, user_id=user_id, role="member", status="active"))
         try:
             db.session.commit()

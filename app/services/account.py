@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Mapping
 
 from sqlalchemy import delete, select, update
 from werkzeug.security import check_password_hash
@@ -6,8 +7,8 @@ from werkzeug.security import check_password_hash
 from app.extensions import db
 from app.models import Assignment, Group, Invitation, Membership, Message, User, WishlistItem, utc_now
 from app.services.groups import lock_group
+from app.services.lifecycle import ERASED_BODY
 
-ERASED_BODY = "Сообщение удалено"
 ATTEMPTS = 3
 
 
@@ -16,6 +17,10 @@ class AccountPasswordError(Exception):
 
 
 class AccountBusyError(Exception):
+    pass
+
+
+class AccountSuccessorError(Exception):
     pass
 
 
@@ -34,8 +39,37 @@ def member_group_ids(user_id: uuid.UUID) -> list[uuid.UUID]:
     return list(db.session.scalars(query))
 
 
-def delete_account(user_id: uuid.UUID, password: str) -> None:
-    """Удаляет пользователя и его персональные данные во всех группах одной транзакцией"""
+def other_members(group_id: uuid.UUID, user_id: uuid.UUID):
+    return (
+        select(Membership.id, User.display_name)
+        .join(User, User.id == Membership.user_id)
+        .where(Membership.group_id == group_id, Membership.status == "active", Membership.user_id != user_id)
+        .order_by(Membership.joined_at, Membership.id)
+    )
+
+
+def succession_choices(user_id: uuid.UUID) -> list[dict]:
+    """Группы, где пользователь организатор и остаются другие участники: для каждой нужен выбранный преемник"""
+    groups = db.session.execute(
+        select(Group.id, Group.name)
+        .join(Membership, Membership.group_id == Group.id)
+        .where(Membership.user_id == user_id, Membership.status == "active", Membership.role == "organizer")
+        .order_by(Group.created_at, Group.id)
+    ).all()
+    choices = []
+    for group_id, name in groups:
+        rows = db.session.execute(other_members(group_id, user_id))
+        members = [{"id": row.id, "name": row.display_name} for row in rows]
+        if members:
+            choices.append({"group_id": group_id, "group_name": name, "members": members})
+    return choices
+
+
+def delete_account(user_id: uuid.UUID, password: str, successors: Mapping[uuid.UUID, uuid.UUID] | None = None) -> None:
+    """Удаляет пользователя и его персональные данные во всех группах одной транзакцией
+
+    successors: id группы -> id членства нового организатора; нужен для групп, где остаются другие участники.
+    """
     check_password(user_id, password)
     for _ in range(ATTEMPTS):
         group_ids = member_group_ids(user_id)
@@ -51,7 +85,7 @@ def delete_account(user_id: uuid.UUID, password: str) -> None:
                 continue
             if found is not None:
                 for group in groups:
-                    leave(group, user_id)
+                    leave(group, user_id, (successors or {}).get(group.id))
                 # Уведомления удаляются каскадом
                 db.session.execute(delete(User).where(User.id == user_id))
             db.session.commit()
@@ -62,13 +96,28 @@ def delete_account(user_id: uuid.UUID, password: str) -> None:
     raise AccountBusyError("Не удалось удалить аккаунт: состав ваших групп изменился. Повторите попытку.")
 
 
-def leave(group: Group, user_id: uuid.UUID) -> None:
+def chosen_successor(group: Group, user_id: uuid.UUID, member_id: uuid.UUID | None) -> Membership | None:
+    """Проверяет выбранного преемника под блокировкой группы; None — других участников не осталось"""
+    candidates = {row.id for row in db.session.execute(other_members(group.id, user_id))}
+    if not candidates:
+        return None
+    if member_id is None:
+        raise AccountSuccessorError(f"Выберите нового организатора группы «{group.name}».")
+    if member_id not in candidates:
+        raise AccountSuccessorError(f"Выбранный участник больше не в группе «{group.name}». Выберите другого.")
+    query = select(Membership).where(Membership.id == member_id).execution_options(populate_existing=True)
+    return db.session.scalar(query)
+
+
+def leave(group: Group, user_id: uuid.UUID, successor_id: uuid.UUID | None = None) -> None:
     membership = db.session.scalar(
         select(Membership)
         .where(Membership.group_id == group.id, Membership.user_id == user_id)
         .execution_options(populate_existing=True)
     )
     was_organizer = membership.role == "organizer"
+    # Проверка до изменений: при ошибке выбора транзакция откатывается целиком
+    successor = chosen_successor(group, user_id, successor_id) if was_organizer else None
     if group.status == "OPEN":
         # Пар еще нет: членство удаляется вместе с вишлистом и исключениями (каскад)
         db.session.delete(membership)
@@ -79,18 +128,10 @@ def leave(group: Group, user_id: uuid.UUID) -> None:
         membership.preferences = membership.unwanted_gifts = None
         membership.role = "member"
     db.session.flush()
-
-    successor = db.session.scalar(
-        select(Membership)
-        .where(Membership.group_id == group.id, Membership.status == "active", Membership.user_id.is_not(None))
-        .order_by(Membership.joined_at, Membership.id)
-        .limit(1)
-        .execution_options(populate_existing=True)
-    )
-    if successor is None:
-        close_empty(group)
-    elif was_organizer:
+    if successor is not None:
         successor.role = "organizer"
+    elif was_organizer:
+        close_empty(group)
 
 
 def close_empty(group: Group) -> None:

@@ -15,6 +15,7 @@ from app.services.groups import (
     GroupNotFoundError,
     GroupValidationError,
     InviteInvalidError,
+    UserGoneError,
 )
 
 bp = Blueprint("groups", __name__)
@@ -112,6 +113,8 @@ def create() -> Response | tuple[str, int] | str:
             auto_draw=_Field(auto_draw),
         )
         return render_template("groups/new.html", form=form, form_error="Проверьте заполненные поля."), 422
+    except UserGoneError:
+        return login_manager.unauthorized()
 
     flash("Группа создана.", "success")
     return redirect(url_for("groups.detail", group_id=group.id))
@@ -229,6 +232,8 @@ def join(token: str) -> Response | tuple[str, int] | str:
         return render_template("groups/join.html", group=None, invite_error=str(exc), join_action=join_action), 404
     except GroupConflictError as exc:
         return render_template("groups/join.html", group=None, invite_error=str(exc), join_action=join_action), 409
+    except UserGoneError:
+        return login_manager.unauthorized()
 
     if joined:
         flash("Вы вступили в группу.", "success")

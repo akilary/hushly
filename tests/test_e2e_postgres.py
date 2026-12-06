@@ -128,7 +128,10 @@ def test_full_exchange_from_registration_to_account_deletion(app):
 
     leaver = next(name for name in NAMES if receiver[name] == santa)
     profile = read(people[leaver], "/profile")
-    assert post(people[leaver], profile, "/profile/delete", password=PASSWORD).status_code == 303
+    # Организатор сам выбирает преемника: берется первый участник из списка формы
+    pattern = r'name="(successor_[0-9a-f-]+)".*?<option value="">.*?</option>\s*<option value="([0-9a-f-]+)"'
+    options = re.findall(pattern, profile, re.S)
+    assert post(people[leaver], profile, "/profile/delete", password=PASSWORD, **dict(options)).status_code == 303
     read(people[leaver], base, status=302)
     after = read(people[santa], base)
     assert "Удалённый участник" in after and leaver not in after
