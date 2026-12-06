@@ -313,77 +313,40 @@
       const presetBtns = fieldBox ? fieldBox.querySelectorAll("[data-stepper-preset]") : [];
       if (!input) return;
 
-      const rawStep = Number.parseFloat(wrap.getAttribute("data-step") || "1000");
-      const step = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 1000;
-      const rawMin = Number.parseFloat(wrap.getAttribute("data-min") || "0.01");
-      const minVal = Number.isFinite(rawMin) ? Math.max(0.01, rawMin) : 0.01;
-      const rawMax = Number.parseFloat(wrap.getAttribute("data-max") || "9999999999.99");
-      const maxVal = Number.isFinite(rawMax) ? rawMax : 9999999999.99;
-
-      const formatBudgetValue = (num) => {
-        const rounded = Math.round(num * 100) / 100;
-        return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0$/, "");
-      };
-
-      const syncPresets = () => {
-        const currentStr = input.value.trim();
-        presetBtns.forEach((btn) => {
-          btn.setAttribute(
-            "aria-pressed",
-            btn.getAttribute("data-stepper-preset") === currentStr ? "true" : "false"
-          );
-        });
-      };
-
-      const applyValue = (nextVal, notifyToast = false) => {
-        const clamped = Math.max(minVal, Math.min(maxVal, nextVal));
-        const valueStr = formatBudgetValue(clamped);
-        input.value = valueStr;
-        syncPresets();
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-        if (notifyToast) {
-          const [intPart, fracPart] = valueStr.split(".");
-          const formatted =
-            intPart.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (fracPart ? `.${fracPart}` : "");
-          showToast(`Бюджет установлен: ${formatted} KZT`, "info");
+      const parseCents = (value) => {
+        const trimmed = value.trim();
+        if (!/^(?:[0-9]+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)(?:[.,][0-9]{1,2})?$/.test(trimmed)) {
+          return null;
         }
+        const [whole, fraction = ""] = trimmed.replace(/[ \u00a0\u202f]/g, "").split(/[.,]/);
+        return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+      };
+      const min = parseCents(wrap.dataset.min);
+      const max = parseCents(wrap.dataset.max);
+      const step = parseCents(wrap.dataset.step);
+      const sync = () => {
+        const cents = parseCents(input.value);
+        const valid = cents !== null && cents >= min && cents <= max;
+        input.setCustomValidity(!input.value || valid ? "" : "Введите сумму от 0,01 до 9 999 999 999,99 ₸.");
+        decBtn.disabled = input.disabled || !valid || cents <= min;
+        incBtn.disabled = input.disabled || Boolean(input.value) && (!valid || cents >= max);
+        presetBtns.forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(parseCents(btn.dataset.stepperPreset) === cents));
+        });
+      };
+      const applyValue = (cents) => {
+        const clamped = Math.max(min, Math.min(max, cents));
+        input.value = clamped % 100 ? (clamped / 100).toFixed(2) : String(clamped / 100);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
       };
 
-      input.addEventListener("keydown", (event) => {
-        if (["e", "E", "+", "-"].includes(event.key)) event.preventDefault();
-      });
-
-      input.addEventListener("input", () => {
-        const normalized = input.value.replace(",", ".");
-        const match = normalized.match(/^\d*(?:\.\d{0,2})?/);
-        const sanitized = match ? match[0] : "";
-        if (input.value !== sanitized) input.value = sanitized;
-        syncPresets();
-      });
-
-      if (decBtn) {
-        decBtn.addEventListener("click", () => {
-          const current = Number.parseFloat(input.value);
-          applyValue((Number.isFinite(current) ? current : 0) - step);
-        });
-      }
-
-      if (incBtn) {
-        incBtn.addEventListener("click", () => {
-          const current = Number.parseFloat(input.value);
-          applyValue((Number.isFinite(current) ? current : 0) + step);
-        });
-      }
-
+      input.addEventListener("input", sync);
+      decBtn.addEventListener("click", () => applyValue(parseCents(input.value) - step));
+      incBtn.addEventListener("click", () => applyValue((parseCents(input.value) || 0) + step));
       presetBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const presetVal = Number.parseFloat(btn.getAttribute("data-stepper-preset") || "0");
-          if (Number.isFinite(presetVal)) applyValue(presetVal, true);
-        });
+        btn.addEventListener("click", () => applyValue(parseCents(btn.dataset.stepperPreset)));
       });
-
-      syncPresets();
+      sync();
     });
   };
 

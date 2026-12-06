@@ -161,11 +161,9 @@
         <input
           id="{{ id }}"
           name="{{ name }}"
-          type="number"
+          type="text"
           inputmode="decimal"
-          min="{{ min_val }}"
-          max="{{ max_val }}"
-          step="0.01"
+          pattern="\s*(?:[0-9]+|[0-9]{1,3}(?:[   ][0-9]{3})+)(?:[.,][0-9]{1,2})?\s*"
           value="{{ value }}"
           placeholder="0"
           class="n-stepper-input"
@@ -175,7 +173,7 @@
           {% if required %}required{% endif %}
           {% if disabled %}disabled{% endif %}
         >
-        <span class="n-stepper-unit" aria-hidden="true">KZT</span>
+        <span class="n-stepper-unit" aria-hidden="true">₸</span>
       </div>
       <button
         type="button"

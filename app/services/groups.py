@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -81,17 +82,15 @@ def hash_invite_token(token: str) -> str:
 
 def _parse_budget(raw: str) -> Decimal | None:
     """Разбирает и проверяет бюджет по ограничениям модели Group"""
-    cleaned = raw.strip().replace(" ", "").replace("\u00a0", "")
-    if not cleaned or "_" in cleaned:
+    value = raw.strip()
+    if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)(?:[.,][0-9]{1,2})?", value):
         return None
+    cleaned = re.sub(r"[ \u00a0\u202f]", "", value).replace(",", ".")
     try:
         amount = Decimal(cleaned)
     except InvalidOperation:
         return None
-    if not amount.is_finite() or amount <= 0 or amount > MAX_BUDGET:
-        return None
-    exponent = amount.normalize().as_tuple().exponent
-    if not isinstance(exponent, int) or exponent < -2:
+    if amount <= 0 or amount > MAX_BUDGET:
         return None
     return amount.quantize(Decimal("0.01"))
 

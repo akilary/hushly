@@ -48,7 +48,7 @@
       </p>
     </div>
     <div class="flex shrink-0 flex-wrap items-center gap-2.5">
-      {{ badge(('Бюджет: ' ~ grp_budget ~ ' KZT') if grp_budget else 'Бюджет: 0 KZT', variant='neutral') }}
+      {{ badge(('Бюджет: ' ~ grp_budget ~ ' ₸') if grp_budget else 'Бюджет: 0 ₸', variant='neutral') }}
       <span class="tabular-nums text-xs text-[var(--ink-muted)]">Позиций: {{ items|length }}</span>
     </div>
   </div>
