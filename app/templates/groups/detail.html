@@ -71,41 +71,52 @@
 
   {{ group_subnav(group_id=grp_id, active='detail', urls=group_urls if group_urls is defined else None) }}
 
-  <section aria-label="Свойства группы">
-    <dl class="n-props">
-      <div class="n-prop-row">
-        <dt class="n-prop-key">{{ icon('snowflake', 15) }}<span>Статус</span></dt>
-        <dd class="n-prop-val flex flex-wrap items-center gap-2">
-          {{ badge(status_meta[0], variant=status_meta[1]) }}
-          {{ badge('Организатор' if role == 'organizer' else 'Участник', variant='neutral') }}
-        </dd>
-      </div>
-      <div class="n-prop-row">
-        <dt class="n-prop-key">{{ icon('wallet', 15) }}<span>Бюджет</span></dt>
-        <dd class="n-prop-val tabular-nums">{{ (grp_budget ~ ' ₸') if grp_budget else '0 ₸' }}</dd>
-      </div>
-      <div class="n-prop-row">
-        <dt class="n-prop-key">{{ icon('users', 15) }}<span>Участники</span></dt>
-        <dd class="n-prop-val tabular-nums">{{ members_count }} <span class="font-normal text-[var(--ink-muted)]">(минимум 2 для жеребьёвки)</span></dd>
-      </div>
-      <div class="n-prop-row">
-        <dt class="n-prop-key">{{ icon('calendar', 15) }}<span>Жеребьёвка</span></dt>
-        <dd class="n-prop-val tabular-nums">{{ grp_draw_at if grp_draw_at else '—' }}</dd>
-      </div>
-      <div class="n-prop-row">
-        <dt class="n-prop-key">{{ icon('gift', 15) }}<span>Вручение</span></dt>
-        <dd class="n-prop-val tabular-nums">{{ grp_exchange_at if grp_exchange_at else '—' }}</dd>
-      </div>
-      {% if grp_status == 'OPEN' and auto_draw is defined %}
+  <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-8">
+    <section class="min-w-0 lg:col-span-7" aria-label="Свойства группы">
+      <dl class="n-props">
         <div class="n-prop-row">
-          <dt class="n-prop-key">{{ icon('shuffle', 15) }}<span>Запуск жеребьёвки</span></dt>
-          <dd class="n-prop-val">{{ 'Автоматически в назначенную дату' if auto_draw else 'Вручную организатором' }}</dd>
+          <dt class="n-prop-key">{{ icon('snowflake', 15) }}<span>Статус</span></dt>
+          <dd class="n-prop-val flex flex-wrap items-center gap-2">
+            {{ badge(status_meta[0], variant=status_meta[1]) }}
+            {{ badge('Организатор' if role == 'organizer' else 'Участник', variant='neutral') }}
+          </dd>
         </div>
+        <div class="n-prop-row">
+          <dt class="n-prop-key">{{ icon('wallet', 15) }}<span>Бюджет</span></dt>
+          <dd class="n-prop-val tabular-nums">{{ (grp_budget ~ ' ₸') if grp_budget else '0 ₸' }}</dd>
+        </div>
+        <div class="n-prop-row">
+          <dt class="n-prop-key">{{ icon('users', 15) }}<span>Участники</span></dt>
+          <dd class="n-prop-val tabular-nums">{{ members_count }} <span class="font-normal text-[var(--ink-muted)]">(минимум 2 для жеребьёвки)</span></dd>
+        </div>
+        <div class="n-prop-row">
+          <dt class="n-prop-key">{{ icon('calendar', 15) }}<span>Жеребьёвка</span></dt>
+          <dd class="n-prop-val tabular-nums">{{ grp_draw_at if grp_draw_at else '—' }}</dd>
+        </div>
+        <div class="n-prop-row">
+          <dt class="n-prop-key">{{ icon('gift', 15) }}<span>Вручение</span></dt>
+          <dd class="n-prop-val tabular-nums">{{ grp_exchange_at if grp_exchange_at else '—' }}</dd>
+        </div>
+        {% if grp_status == 'OPEN' and auto_draw is defined %}
+          <div class="n-prop-row">
+            <dt class="n-prop-key">{{ icon('shuffle', 15) }}<span>Запуск жеребьёвки</span></dt>
+            <dd class="n-prop-val">{{ 'Автоматически в назначенную дату' if auto_draw else 'Вручную организатором' }}</dd>
+          </div>
+        {% endif %}
+      </dl>
+    </section>
+    <section class="n-card n-exchange-summary flex min-w-0 flex-col gap-4 lg:col-span-5" aria-labelledby="group-progress-summary">
+      <h2 id="group-progress-summary">Общий прогресс</h2>
+      {% if total_assignments %}
+        {{ progress_meter('detail-purchased-meter', 'Куплено', purchased_count, total_assignments, tone='primary') }}
+        {{ progress_meter('detail-received-meter', 'Получено', received_count, total_assignments, tone='mint') }}
+      {% else %}
+        <p class="text-sm text-[var(--ink-muted)]">Появится после жеребьёвки.</p>
       {% endif %}
-    </dl>
-  </section>
+    </section>
+  </div>
 
-  <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+  <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
     <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="members-heading">
       <div class="flex min-h-7 flex-wrap items-baseline justify-between gap-2">
         <h2 id="members-heading">Участники</h2>
@@ -128,7 +139,7 @@
                   <td>
                     <div class="flex items-center gap-2.5">
                       {{ avatar(m.avatar_key if m.avatar_key else None, size='sm') }}
-                      <span class="font-medium">{{ m.display_name }}</span>
+                      <span class="min-w-0 font-medium [overflow-wrap:anywhere]">{{ m.display_name }}</span>
                     </div>
                   </td>
                   <td>
@@ -154,28 +165,17 @@
         <div class="flex min-h-7 items-baseline justify-between gap-2">
           <h2 id="invite-section-heading">Приглашение</h2>
         </div>
-        <div class="n-card flex flex-1 flex-col p-6">
+        <div class="n-card flex flex-col p-6">
           {% with group_status=grp_status %}
             {% include "groups/_invite.html" %}
           {% endwith %}
-        </div>
-      </section>
-    {% else %}
-      <section class="flex flex-col gap-3.5 lg:col-span-5" aria-labelledby="group-progress-summary">
-        <div class="flex min-h-7 items-center justify-between gap-2">
-          <h2 id="group-progress-summary">Общий прогресс</h2>
-          {{ badge('Без имён пар', variant='neutral') }}
-        </div>
-        <div class="n-card-surface flex flex-1 flex-col justify-center gap-5 p-6">
-          {{ progress_meter('detail-purchased-meter', 'Подарки куплены', purchased_count, total_assignments, tone='primary') }}
-          {{ progress_meter('detail-received-meter', 'Подарки получены', received_count, total_assignments, tone='mint') }}
         </div>
       </section>
     {% endif %}
   </div>
 
   {% if role == 'organizer' %}
-    <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+    <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
       <section class="flex flex-col gap-3.5 lg:col-span-7" aria-labelledby="exclusions-heading">
         <div class="flex min-h-7 flex-wrap items-baseline justify-between gap-2">
           <h2 id="exclusions-heading">Двусторонние исключения</h2>
@@ -199,16 +199,6 @@
         {% endif %}
       </section>
 
-      <section class="flex flex-col gap-3.5 lg:col-span-5" aria-labelledby="group-progress-summary">
-        <div class="flex min-h-7 items-center justify-between gap-2">
-          <h2 id="group-progress-summary">Общий прогресс</h2>
-          {{ badge('Без имён пар', variant='neutral') }}
-        </div>
-        <div class="n-card-surface flex flex-1 flex-col justify-center gap-5 p-6">
-          {{ progress_meter('detail-purchased-meter', 'Подарки куплены', purchased_count, total_assignments, tone='primary') }}
-          {{ progress_meter('detail-received-meter', 'Подарки получены', received_count, total_assignments, tone='mint') }}
-        </div>
-      </section>
     </div>
   {% endif %}
 </div>

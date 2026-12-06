@@ -211,7 +211,7 @@
                 {% endif %}
               </div>
               {% if not is_closed %}
-                <button type="button" class="n-btn n-btn-ghost n-btn-sm shrink-0 self-start text-[var(--error-fg)]" data-dialog-open="delete-item-{{ item_id_str }}" aria-label="Удалить позицию {{ item.title }}">
+                <button type="button" class="n-btn n-btn-ghost n-btn-sm shrink-0 self-start text-[var(--error-fg)]" data-dialog-open="delete-item-{{ item_id_str }}" data-tooltip="Удалить позицию" aria-label="Удалить позицию {{ item.title }}">
                   {{ icon('trash', 14) }}<span>Удалить</span>
                 </button>
                 {{ confirm_dialog(

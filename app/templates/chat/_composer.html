@@ -11,7 +11,7 @@
   id="chat-composer"
   method="post"
   action="{{ post_url }}"
-  {% if can_send %}hx-post="{{ post_url }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find textarea, find button"{% endif %}
+  {% if can_send %}hx-sync="this:drop" hx-post="{{ post_url }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find textarea, find button"{% endif %}
   class="flex flex-col gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
 >
   <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">

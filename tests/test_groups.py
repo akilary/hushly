@@ -712,3 +712,11 @@ def test_unimplemented_links_are_inactive_and_budget_attrs_match_server(groups_a
     assert f'href="/groups/{group_id}/wishlist"' in detail_html
     assert f'href="/groups/{group_id}/chats"' in detail_html
     assert f'href="/groups/{group_id}/progress"' in detail_html
+
+
+def test_guest_navigation_has_no_notifications(groups_app: Flask) -> None:
+    html = groups_app.test_client().get("/login").get_data(as_text=True)
+    assert 'href="/notifications"' not in html
+    assert "Уведомления" not in html
+    assert "Скоро" not in html
+    assert 'href="/register"' in html

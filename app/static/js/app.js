@@ -52,32 +52,27 @@
     }, reduced ? 130 : 240);
   };
 
-  const showToast = (message, tone = "info", durationMs = 2000) => {
-    let stack = document.getElementById("n-toast-stack");
-    if (!stack) {
-      stack = document.createElement("div");
-      stack.id = "n-toast-stack";
-      stack.className = "n-toast-stack";
-      stack.setAttribute("aria-live", "polite");
-      document.body.append(stack);
-    }
+  const showToast = (message, tone = "info") => {
+    const stack = document.getElementById("n-toast-stack");
+    if (!stack || !message) return;
 
-    while (stack.children.length >= 3) {
-      stack.firstElementChild.remove();
+    const active = [...stack.children].filter((item) => !item.dataset.dismissing);
+    if (active.some((item) => item.dataset.message === message && item.dataset.tone === tone)) return;
+    if (active.length >= 3) {
+      const replaceable = active.find((item) => item.dataset.tone !== "error");
+      if (replaceable) replaceable.remove();
+      else if (tone !== "error") return;
     }
 
     const toast = document.createElement("div");
     toast.className = "n-toast";
-    toast.setAttribute("role", "status");
+    toast.dataset.message = message;
+    toast.dataset.tone = tone;
+    toast.setAttribute("role", tone === "error" ? "alert" : "status");
 
     const dot = document.createElement("span");
+    dot.className = "n-toast-dot";
     dot.setAttribute("aria-hidden", "true");
-    dot.style.width = "8px";
-    dot.style.height = "8px";
-    dot.style.borderRadius = "9999px";
-    dot.style.flexShrink = "0";
-    dot.style.backgroundColor =
-      tone === "success" ? "#1aae39" : tone === "error" ? "var(--error-border)" : "var(--accent-primary)";
 
     const text = document.createElement("span");
     text.className = "flex-1";
@@ -92,16 +87,33 @@
 
     toast.append(dot, text, closeBtn);
     stack.append(toast);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!toast.dataset.dismissing) toast.classList.add("is-visible");
+    }));
 
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        if (toast.isConnected && toast.dataset.dismissing !== "true") {
-          toast.classList.add("is-visible");
+    if (tone !== "error") {
+      let timer;
+      const resume = () => {
+        clearTimeout(timer);
+        if (!toast.matches(":hover, :focus-within")) {
+          timer = setTimeout(() => dismissToast(toast), tone === "success" ? 4000 : 5000);
         }
-      });
-    });
+      };
+      toast.addEventListener("mouseenter", () => clearTimeout(timer));
+      toast.addEventListener("focusin", () => clearTimeout(timer));
+      toast.addEventListener("mouseleave", resume);
+      toast.addEventListener("focusout", () => requestAnimationFrame(resume));
+      resume();
+    }
+  };
 
-    setTimeout(() => dismissToast(toast), durationMs);
+  const showFlashToasts = () => {
+    document.querySelectorAll("[data-flash-toast]").forEach((flash) => {
+      const message = flash.textContent.trim();
+      const tone = flash.dataset.flashToast === "success" ? "success" : "info";
+      flash.remove();
+      showToast(message, tone);
+    });
   };
 
   const THEME_KEY = "hushly-color-scheme";
@@ -150,7 +162,6 @@
     else setThemePreference(target);
     const msg = target === "dark" ? "Включена тёмная тема" : "Включена светлая тема";
     announce(msg);
-    showToast(msg, "info");
   };
 
   if (darkMedia && darkMedia.addEventListener) {
@@ -171,6 +182,9 @@
     }
     document.querySelectorAll("[data-sidebar-toggle]").forEach((btn) => {
       btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      const label = collapsed ? "Развернуть" : "Свернуть";
+      btn.setAttribute("aria-label", `${label} боковую панель`);
+      btn.dataset.tooltip = `${label} панель`;
     });
   };
 
@@ -214,8 +228,14 @@
         return;
       }
     }
+    if (event.detail.elt?.id === "chat-poll") {
+      if (xhr.status === 404) {
+        event.detail.elt.remove();
+        showToast("Переписка недоступна. Откройте страницу группы заново.", "error");
+      }
+      return;
+    }
     showToast("Не удалось выполнить запрос. Повторите попытку.", "error");
-    announce("Не удалось выполнить запрос. Повторите попытку позже.");
   });
 
   const initDatepickers = (root = document) => {
@@ -650,6 +670,7 @@
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-sidebar-toggle]")) {
       toggleSidebar();
+      hideTooltip();
       return;
     }
 
@@ -669,7 +690,6 @@
       };
       const msg = labels[mode] || "Тема обновлена";
       announce(msg);
-      showToast(msg, "info");
       return;
     }
 
@@ -681,7 +701,9 @@
         const show = input.type === "password";
         input.type = show ? "text" : "password";
         pwToggle.setAttribute("aria-pressed", show ? "true" : "false");
-        pwToggle.setAttribute("aria-label", show ? "Скрыть пароль" : "Показать пароль");
+        const label = show ? "Скрыть пароль" : "Показать пароль";
+        pwToggle.setAttribute("aria-label", label);
+        pwToggle.dataset.tooltip = label;
         const eyeOn = pwToggle.querySelector("[data-eye-on]");
         const eyeOff = pwToggle.querySelector("[data-eye-off]");
         if (eyeOn) eyeOn.classList.toggle("hidden", show);
@@ -789,13 +811,136 @@
 
   document.addEventListener("chat:sent", scrollChatToEnd);
 
-  // Только отправка: неудачный опрос повторится сам
-  document.addEventListener("htmx:sendError", (event) => {
-    if (event.detail.elt.id !== "chat-composer") return;
-    const message = "Не удалось отправить сообщение. Проверьте соединение и повторите.";
-    showToast(message, "error");
-    announce(message);
+  const pendingRequests = new Map();
+  const busyControls = new Map();
+
+  const markBusy = (control) => {
+    if (!control) return;
+    busyControls.set(control, control.getAttribute("aria-disabled"));
+    control.classList.add("n-request-control");
+    control.setAttribute("aria-busy", "true");
+    control.setAttribute("aria-disabled", "true");
+  };
+
+  const clearBusy = (control) => {
+    if (!busyControls.has(control)) return;
+    const previous = busyControls.get(control);
+    if (previous === null) control.removeAttribute("aria-disabled");
+    else control.setAttribute("aria-disabled", previous);
+    control.removeAttribute("aria-busy");
+    busyControls.delete(control);
+  };
+
+  const nativeForms = new Set();
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form.method.toLowerCase() !== "post" || form.hasAttribute("hx-post")) return;
+    if (nativeForms.has(form)) {
+      event.preventDefault();
+      return;
+    }
+    if (event.defaultPrevented) return;
+    nativeForms.add(form);
+    form.setAttribute("aria-busy", "true");
+    markBusy(event.submitter || form.querySelector('button[type="submit"]'));
   });
+
+  document.addEventListener("click", (event) => {
+    if (event.target.closest('.n-request-control[aria-busy="true"]')) event.preventDefault();
+  }, true);
+
+  document.addEventListener("htmx:beforeRequest", (event) => {
+    const { elt, target, xhr, requestConfig } = event.detail;
+    const isWrite = requestConfig.verb.toLowerCase() !== "get";
+    if (elt.id === "chat-poll" || (!isWrite && !elt.matches("button"))) return;
+    const key = isWrite ? target : elt;
+    if ([...pendingRequests.values()].some((request) => request.key === key)) {
+      event.preventDefault();
+      return;
+    }
+    const button = elt.matches("button") ? elt : elt.querySelector('button[type="submit"]');
+    elt.setAttribute("aria-busy", "true");
+    markBusy(button);
+    pendingRequests.set(xhr, { key, elt, button });
+  });
+
+  const finishRequest = (event) => {
+    const request = pendingRequests.get(event.detail.xhr);
+    if (!request) return;
+    request.elt.removeAttribute("aria-busy");
+    clearBusy(request.button);
+    pendingRequests.delete(event.detail.xhr);
+  };
+
+  for (const name of ["afterRequest", "sendAbort", "timeout", "sendError"]) {
+    document.addEventListener(`htmx:${name}`, finishRequest);
+  }
+
+  for (const name of ["sendError", "timeout"]) {
+    document.addEventListener(`htmx:${name}`, (event) => {
+      if (event.detail.elt?.id === "chat-poll") return;
+      const message = event.detail.elt?.id === "chat-composer"
+        ? "Не удалось отправить сообщение. Проверьте соединение и повторите."
+        : "Не удалось выполнить запрос. Проверьте соединение и повторите.";
+      showToast(message, "error");
+    });
+  }
+
+  window.addEventListener("pageshow", () => {
+    for (const form of nativeForms) form.removeAttribute("aria-busy");
+    nativeForms.clear();
+    for (const control of busyControls.keys()) clearBusy(control);
+    pendingRequests.clear();
+  });
+
+  const tooltipTrigger = "[data-tooltip], [data-side-tooltip]";
+  let tooltipOwner;
+  let tooltip;
+
+  const hideTooltip = () => {
+    tooltip?.remove();
+    tooltip = tooltipOwner = null;
+  };
+
+  const showTooltip = (owner) => {
+    const collapsed = document.documentElement.dataset.sidebarCollapsed === "true";
+    const sidebarLabel = collapsed && owner.closest("#desktop-sidebar") ? owner.dataset.sideTooltip : "";
+    const label = owner.dataset.tooltip || sidebarLabel;
+    if (!label || tooltipOwner === owner) return;
+    hideTooltip();
+    tooltipOwner = owner;
+    tooltip = document.createElement("span");
+    tooltip.className = "n-tooltip";
+    tooltip.setAttribute("aria-hidden", "true");
+    tooltip.textContent = label;
+    (owner.closest("dialog[open]") || document.body).append(tooltip);
+    const rect = owner.getBoundingClientRect();
+    const tip = tooltip.getBoundingClientRect();
+    const right = rect.right + 8;
+    const left = sidebarLabel ? right : rect.left + (rect.width - tip.width) / 2;
+    const top = sidebarLabel ? rect.top + (rect.height - tip.height) / 2 : rect.bottom + 8;
+    tooltip.style.left = `${Math.max(8, Math.min(left, innerWidth - tip.width - 8))}px`;
+    tooltip.style.top = `${top + tip.height < innerHeight - 8 ? top : rect.top - tip.height - 8}px`;
+  };
+
+  document.addEventListener("focusin", (event) => {
+    const owner = event.target.closest(tooltipTrigger);
+    if (owner) showTooltip(owner);
+  });
+  document.addEventListener("focusout", hideTooltip);
+  document.addEventListener("pointerover", (event) => {
+    if (event.pointerType === "touch") return;
+    const owner = event.target.closest(tooltipTrigger);
+    if (owner) showTooltip(owner);
+  });
+  document.addEventListener("pointerout", (event) => {
+    if (tooltipOwner?.contains(event.target) && !tooltipOwner.contains(event.relatedTarget)) hideTooltip();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hideTooltip();
+  });
+  window.addEventListener("resize", hideTooltip);
+  document.addEventListener("scroll", hideTooltip, true);
 
   const initAll = (root = document) => {
     initFormControls(root);
@@ -810,6 +955,7 @@
     applyTheme(getStoredScheme());
     applySidebarState(readStorage(SIDEBAR_KEY) === "1");
     initAll(document);
+    showFlashToasts();
     initMobileDrawer();
     scrollChatToEnd();
   });
