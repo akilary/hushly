@@ -1,355 +1,212 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
-{% from "partials/components.html" import badge, button %}
 
 {% set is_auth = current_user is defined and current_user and current_user.is_authenticated %}
 
 {% block title %}Hushly — Тайный Санта для команды и друзей{% endblock %}
 
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+{% endblock %}
+
+{% macro cta_buttons(auth, size='') %}
+  {% if auth %}
+    <a href="/groups/new" class="hl-btn hl-btn-gold {{ size }}">Создать группу {{ icon('arrow-right', 18) }}</a>
+    <a href="/groups" class="hl-btn hl-btn-outline {{ size }}">Мои группы</a>
+  {% else %}
+    <a href="/register" class="hl-btn hl-btn-gold {{ size }}">Создать аккаунт {{ icon('arrow-right', 18) }}</a>
+    <a href="/login" class="hl-btn hl-btn-outline {{ size }}">Войти</a>
+  {% endif %}
+{% endmacro %}
+
 {% block body_layout %}
-<div class="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--ink)]">
-  <header class="n-landing-header">
-    <div class="n-landing-shell flex min-h-16 items-center justify-between gap-3 py-2.5">
-      <a href="/" class="n-snow-zone inline-flex shrink-0 items-center gap-2.5 rounded-md px-2 py-1 text-[var(--ink)] no-underline hover:text-[var(--ink-deep)]">
-        <span class="n-snow-layer" aria-hidden="true">
-          <span class="n-flake" style="--x:14%;--size:3px;--dur:5.6s;--delay:0s;--drift:5px;--fall:36px;--alpha:0.75;"></span>
-          <span class="n-flake" style="--x:45%;--size:2.5px;--dur:6.8s;--delay:1.8s;--drift:-4px;--fall:36px;--alpha:0.65;"></span>
-          <span class="n-flake" style="--x:78%;--size:3px;--dur:6.1s;--delay:3.1s;--drift:4px;--fall:36px;--alpha:0.75;"></span>
-        </span>
-        <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="26" height="26" class="relative z-[1] rounded-[5px]">
-        <span class="relative z-[1] text-base font-semibold tracking-tight">Hushly</span>
+<div class="hl" data-landing>
+  <header class="hl-header">
+    <div class="hl-shell hl-header-row">
+      <a href="/" class="hl-brand">
+        <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="28" height="28">
+        <span>Hushly</span>
       </a>
 
-      <nav aria-label="Разделы главной страницы" class="hidden items-center gap-1 md:flex">
-        <a href="#how-it-works" class="n-btn n-btn-ghost n-btn-sm">Как это работает</a>
-        <a href="#why-hushly" class="n-btn n-btn-ghost n-btn-sm">Почему Hushly</a>
-        <a href="/groups" class="n-btn n-btn-ghost n-btn-sm">Группы</a>
+      <nav aria-label="Разделы главной страницы" class="hl-nav">
+        <a href="#features">Преимущества</a>
+        <a href="#how-it-works">Как это работает</a>
+        <a href="#privacy">Приватность</a>
       </nav>
 
-      <div class="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          class="n-btn n-btn-ghost n-btn-sm px-2.5"
-          data-theme-toggle
-          aria-label="Переключить светлую или тёмную тему"
-        >
-          <span class="theme-show-in-light items-center gap-1.5">
-            {{ icon('moon', 16) }}
-            <span class="visually-hidden">Включить тёмную тему</span>
-          </span>
-          <span class="theme-show-in-dark items-center gap-1.5">
-            {{ icon('sun', 16) }}
-            <span class="visually-hidden">Включить светлую тему</span>
-          </span>
+      <div class="hl-header-actions">
+        <button type="button" class="hl-icon-btn" data-theme-toggle aria-label="Переключить светлую или тёмную тему">
+          <span class="theme-show-in-light">{{ icon('moon', 18) }}<span class="visually-hidden">Включить тёмную тему</span></span>
+          <span class="theme-show-in-dark">{{ icon('sun', 18) }}<span class="visually-hidden">Включить светлую тему</span></span>
         </button>
-
         {% if is_auth %}
-          {{ button('Мои группы', variant='primary', size='sm', href='/groups') }}
+          <a href="/groups" class="hl-btn hl-btn-gold hl-btn-sm">Мои группы</a>
         {% else %}
-          <a href="/login" class="n-btn n-btn-ghost n-btn-sm">Войти</a>
-          <a href="/register" class="n-btn n-btn-primary n-btn-sm hidden sm:inline-flex">Начать обмен</a>
+          <a href="/login" class="hl-btn hl-btn-ghost hl-btn-sm">Войти</a>
+          <a href="/register" class="hl-btn hl-btn-gold hl-btn-sm hl-hide-xs">Регистрация</a>
         {% endif %}
       </div>
     </div>
   </header>
 
-  <main id="main-content" tabindex="-1" class="n-page-enter flex-1">
-    <section class="n-snow-zone border-b border-[var(--border-hairline)] py-14 sm:py-20" aria-labelledby="landing-hero-heading">
-      <div class="n-snow-layer" aria-hidden="true">
-        <span class="n-flake" style="--x:8%;--size:4px;--dur:9.2s;--delay:0s;--drift:12px;--fall:220px;--alpha:0.48;"></span>
-        <span class="n-flake" style="--x:19%;--size:3px;--dur:11.0s;--delay:2.1s;--drift:-10px;--fall:240px;--alpha:0.42;"></span>
-        <span class="n-flake" style="--x:33%;--size:4.5px;--dur:10.4s;--delay:4.2s;--drift:14px;--fall:230px;--alpha:0.45;"></span>
-        <span class="n-flake" style="--x:49%;--size:3px;--dur:8.8s;--delay:1.2s;--drift:-8px;--fall:210px;--alpha:0.38;"></span>
-        <span class="n-flake" style="--x:64%;--size:4px;--dur:11.6s;--delay:3.5s;--drift:11px;--fall:240px;--alpha:0.45;"></span>
-        <span class="n-flake" style="--x:79%;--size:3.5px;--dur:9.8s;--delay:0.6s;--drift:-12px;--fall:220px;--alpha:0.42;"></span>
-        <span class="n-flake" style="--x:91%;--size:4px;--dur:10.8s;--delay:2.9s;--drift:9px;--fall:230px;--alpha:0.48;"></span>
+  <main id="main-content" tabindex="-1">
+    <section class="hl-hero" aria-labelledby="hero-heading">
+      <canvas class="hl-snow" data-snow aria-hidden="true"></canvas>
+      <div class="hl-garland" aria-hidden="true">
+        {% for _ in range(24) %}<span></span>{% endfor %}
       </div>
 
-      <div class="n-landing-shell relative z-[1] flex flex-col gap-10">
-        <div class="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div class="flex flex-col gap-5 lg:col-span-7">
-            <div>
-              {{ badge('Тайный Санта · Веб-приложение', variant='mint', icon_name='snowflake') }}
-            </div>
-            <h1 id="landing-hero-heading" class="text-[clamp(1.875rem,1.45rem+1.8vw,3rem)] font-semibold tracking-tight text-[var(--ink)]">
-              Организуйте обмен подарками без таблиц, путаницы и раскрытых пар
-            </h1>
-            <p class="max-w-2xl text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
-              Hushly ведёт группу через весь цикл «Тайного Санты»: приглашения, вишлисты, жеребьёвка с исключениями на сервере, анонимный чат и общий прогресс — организатор тоже участвует и не видит чужих пар.
-            </p>
-
-            <div class="flex flex-wrap items-center gap-3 pt-2">
-              {% if is_auth %}
-                {{ button('Создать группу', variant='primary', href='/groups/new', icon_name='arrow-right') }}
-                {{ button('Мои группы', variant='secondary', href='/groups') }}
-              {% else %}
-                {{ button('Создать аккаунт', variant='primary', href='/register', icon_name='arrow-right') }}
-                {{ button('Войти', variant='secondary', href='/login') }}
-                <a href="/groups" class="n-btn n-btn-ghost">Перейти к группам</a>
-              {% endif %}
-            </div>
+      <div class="hl-shell hl-hero-grid">
+        <div class="hl-hero-copy">
+          <p class="hl-eyebrow hl-rise">{{ icon('snowflake', 15) }} Тайный Санта онлайн</p>
+          <h1 id="hero-heading" class="hl-display hl-rise" style="--d: 80ms">
+            Дарите радость.<br><em>Храните тайну.</em>
+          </h1>
+          <p class="hl-lead hl-rise" style="--d: 160ms">
+            Hushly помогает провести «Тайного Санту» для команды, друзей или семьи: соберите участников по ссылке, проведите честную жеребьёвку и общайтесь с получателем анонимно. Чужие пары не видит никто — даже организатор.
+          </p>
+          <div class="hl-actions hl-rise" style="--d: 240ms">
+            {{ cta_buttons(is_auth, 'hl-btn-lg') }}
           </div>
-
-          <figure class="mx-auto w-full max-w-[360px] lg:col-span-5 lg:max-w-none" aria-hidden="true">
-            <svg viewBox="0 0 380 280" fill="none" xmlns="http://www.w3.org/2000/svg" class="block h-auto w-full">
-              <ellipse cx="204" cy="148" rx="126" ry="96" fill="var(--tag-sky-bg)" opacity="0.65" />
-              <circle cx="294" cy="86" r="46" fill="var(--tag-lavender-bg)" opacity="0.72" />
-              <circle cx="96" cy="196" r="40" fill="var(--tag-mint-bg)" opacity="0.75" />
-
-              <line x1="42" y1="234" x2="338" y2="234" stroke="var(--border-strong)" stroke-width="1.5" stroke-linecap="round" />
-
-              <g stroke="var(--ink)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M96 234 C94 208 86 184 74 156" />
-                <path d="M88 208 L64 196" />
-                <path d="M91 206 L112 192" />
-                <path d="M83 186 L58 176" />
-                <path d="M85 184 L106 170" />
-                <path d="M77 166 L60 156" />
-                <path d="M78 164 L96 154" />
-              </g>
-              <circle cx="108" cy="192" r="3.5" fill="var(--tag-rose-fg)" />
-              <circle cx="62" cy="175" r="3" fill="var(--tag-peach-fg)" />
-
-              <g stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="122" y="138" width="128" height="96" rx="10" fill="var(--bg-canvas)" />
-                <rect x="174" y="138" width="24" height="96" fill="var(--tag-peach-bg)" stroke="none" />
-                <line x1="174" y1="138" x2="174" y2="234" />
-                <line x1="198" y1="138" x2="198" y2="234" />
-                <rect x="114" y="114" width="144" height="26" rx="7" fill="var(--bg-surface)" />
-                <rect x="174" y="114" width="24" height="26" fill="var(--tag-peach-bg)" stroke="none" />
-                <line x1="174" y1="114" x2="174" y2="140" />
-                <line x1="198" y1="114" x2="198" y2="140" />
-                <path d="M186 114 C172 90 144 88 144 103 C144 114 168 114 186 114 Z" fill="var(--tag-peach-bg)" />
-                <path d="M186 114 C200 90 228 88 228 103 C228 114 204 114 186 114 Z" fill="var(--tag-peach-bg)" />
-                <circle cx="186" cy="113" r="5" fill="var(--bg-canvas)" />
-              </g>
-
-              <g transform="translate(238 48) rotate(7)">
-                <rect x="0" y="0" width="96" height="64" rx="8" fill="var(--bg-canvas)" stroke="var(--ink)" stroke-width="1.75" />
-                <path d="M4 6 L48 38 L92 6" stroke="var(--ink)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-                <path d="M4 58 L34 33" stroke="var(--border-strong)" stroke-width="1.35" stroke-linecap="round" />
-                <path d="M92 58 L62 33" stroke="var(--border-strong)" stroke-width="1.35" stroke-linecap="round" />
-                <circle cx="48" cy="36" r="10.5" fill="var(--accent-primary)" />
-                <path d="M44.5 36.2 L47 38.7 L51.8 33.6" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-              </g>
-
-              <g transform="translate(268 164)">
-                <rect x="0" y="0" width="56" height="70" rx="8" fill="var(--bg-canvas)" stroke="var(--ink)" stroke-width="1.65" />
-                <circle cx="14" cy="20" r="3" fill="var(--tag-mint-fg)" />
-                <line x1="23" y1="20" x2="44" y2="20" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round" />
-                <circle cx="14" cy="35" r="3" fill="var(--tag-lavender-fg)" />
-                <line x1="23" y1="35" x2="40" y2="35" stroke="var(--ink-muted)" stroke-width="1.6" stroke-linecap="round" />
-                <circle cx="14" cy="50" r="3" fill="var(--tag-sky-fg)" />
-                <line x1="23" y1="50" x2="43" y2="50" stroke="var(--ink-muted)" stroke-width="1.6" stroke-linecap="round" />
-              </g>
-
-              <g stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round">
-                <path d="M104 68 V82 M97 75 H111" />
-                <path d="M198 44 V54 M193 49 H203" />
-                <path d="M332 138 V148 M327 143 H337" />
-              </g>
-              <circle cx="146" cy="58" r="2.5" fill="var(--ink-muted)" />
-              <circle cx="72" cy="116" r="2.5" fill="var(--accent-primary)" opacity="0.7" />
-              <circle cx="342" cy="96" r="2.2" fill="var(--ink-muted)" />
-              <circle cx="118" cy="96" r="2" fill="var(--ink-muted)" opacity="0.6" />
-            </svg>
-          </figure>
+          <ul class="hl-facts hl-rise" style="--d: 320ms">
+            <li>{{ icon('check', 16) }} Жеребьёвка на сервере</li>
+            <li>{{ icon('check', 16) }} Анонимный чат</li>
+            <li>{{ icon('check', 16) }} Бюджет в KZT</li>
+          </ul>
         </div>
 
-        <div class="n-card-surface p-5 sm:p-6" aria-label="Этапы жизненного цикла обмена">
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="flex flex-col gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
-              <div class="flex items-center justify-between gap-2">
-                {{ badge('1 · Открыта', variant='peach') }}
-                <span class="text-[var(--ink-muted)]">{{ icon('users', 16) }}</span>
-              </div>
-              <p class="text-sm font-semibold text-[var(--ink)]">Сбор участников</p>
-              <p class="text-xs text-[var(--ink-muted)]">Приглашение по ссылке, бюджет в KZT, вишлисты и исключения.</p>
-            </div>
-
-            <div class="flex flex-col gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
-              <div class="flex items-center justify-between gap-2">
-                {{ badge('2 · Жеребьёвка', variant='sky') }}
-                <span class="text-[var(--ink-muted)]">{{ icon('shuffle', 16) }}</span>
-              </div>
-              <p class="text-sm font-semibold text-[var(--ink)]">Назначение пар</p>
-              <p class="text-xs text-[var(--ink-muted)]">Сервер распределяет пары с учётом ограничений; каждый видит только своего получателя.</p>
-            </div>
-
-            <div class="flex flex-col gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
-              <div class="flex items-center justify-between gap-2">
-                {{ badge('3 · Подготовка', variant='lavender') }}
-                <span class="text-[var(--ink-muted)]">{{ icon('chat', 16) }}</span>
-              </div>
-              <p class="text-sm font-semibold text-[var(--ink)]">Анонимный чат</p>
-              <p class="text-xs text-[var(--ink-muted)]">Уточнение деталей подарка без раскрытия дарителя и отметка покупки.</p>
-            </div>
-
-            <div class="flex flex-col gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
-              <div class="flex items-center justify-between gap-2">
-                {{ badge('4 · Вручение', variant='mint') }}
-                <span class="text-[var(--ink-muted)]">{{ icon('gift', 16) }}</span>
-              </div>
-              <p class="text-sm font-semibold text-[var(--ink)]">Получение и раскрытие</p>
-              <p class="text-xs text-[var(--ink-muted)]">Подтверждение получения подарка и добровольное раскрытие имени.</p>
-            </div>
+        <div class="hl-scene hl-rise" style="--d: 200ms" aria-hidden="true">
+          <img src="{{ url_for('static', filename='images/landing-hero.svg') }}" alt="" width="560" height="600" fetchpriority="high">
+          <div class="hl-chip hl-chip-top">
+            <span class="hl-chip-icon">{{ icon('lock', 16) }}</span>
+            <span><strong>Даритель скрыт</strong><small>до добровольного раскрытия</small></span>
+          </div>
+          <div class="hl-chip hl-chip-bottom">
+            <span class="hl-chip-icon">{{ icon('shuffle', 16) }}</span>
+            <span><strong>Пары назначены</strong><small>с учётом исключений</small></span>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="how-it-works" class="border-b border-[var(--border-hairline)] py-14 sm:py-20" aria-labelledby="how-heading">
-      <div class="n-landing-shell flex flex-col gap-8">
-        <div class="flex max-w-2xl flex-col gap-2">
-          <h2 id="how-heading" class="text-2xl font-semibold sm:text-3xl">Как проходит обмен</h2>
-          <p class="text-sm text-[var(--ink-secondary)] sm:text-base">
-            От создания группы до вручения подарков — без ручной сверки списков в мессенджерах.
-          </p>
+    <section id="features" class="hl-section" aria-labelledby="features-heading">
+      <div class="hl-shell">
+        <div class="hl-section-head hl-reveal">
+          <p class="hl-kicker">Преимущества</p>
+          <h2 id="features-heading" class="hl-title">Всё для обмена подарками в одном месте</h2>
+          <p class="hl-sub">Без таблиц, ручной сверки списков и случайно раскрытых пар в общем чате.</p>
         </div>
 
-        <ol class="m-0 grid list-none grid-cols-1 gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
-          <li class="n-card n-card-interactive flex flex-col gap-3 p-6">
-            <span class="n-avatar n-tone-peach h-9 w-9 border-transparent text-xs font-semibold">01</span>
-            <h3 class="text-base font-semibold">Создайте группу</h3>
-            <p class="text-sm text-[var(--ink-secondary)]">
-              Задайте название, бюджет подарка в KZT, дату жеребьёвки и дату вручения.
-            </p>
-          </li>
+        <div class="hl-features">
+          <article class="hl-card hl-reveal">
+            <span class="hl-card-icon">{{ icon('shuffle', 22) }}</span>
+            <h3>Честная жеребьёвка</h3>
+            <p>Каждый дарит и получает ровно один подарок, никто не выпадает сам себе. Исключения для пар и семей учитываются автоматически.</p>
+          </article>
+          <article class="hl-card hl-reveal" style="--d: 80ms">
+            <span class="hl-card-icon">{{ icon('list', 22) }}</span>
+            <h3>Вишлисты</h3>
+            <p>Идеи со ссылками, размеры и пометка «что точно не дарить» — отдельно для каждой группы.</p>
+          </article>
+          <article class="hl-card hl-reveal" style="--d: 160ms">
+            <span class="hl-card-icon">{{ icon('chat', 22) }}</span>
+            <h3>Анонимный чат</h3>
+            <p>Уточните детали подарка напрямую у получателя — сервер не выдаёт, кто вы.</p>
+          </article>
+          <article class="hl-card hl-reveal" style="--d: 240ms">
+            <span class="hl-card-icon">{{ icon('bell', 22) }}</span>
+            <h3>Уведомления</h3>
+            <p>Результат жеребьёвки, новые сообщения и приближение даты вручения — в приложении и на почте.</p>
+          </article>
+        </div>
+      </div>
+    </section>
 
-          <li class="n-card n-card-interactive flex flex-col gap-3 p-6">
-            <span class="n-avatar n-tone-sky h-9 w-9 border-transparent text-xs font-semibold">02</span>
-            <h3 class="text-base font-semibold">Пригласите участников</h3>
-            <p class="text-sm text-[var(--ink-secondary)]">
-              Отправьте ссылку-приглашение участникам. Один аккаунт может участвовать сразу в нескольких группах.
-            </p>
-          </li>
+    <section id="how-it-works" class="hl-section hl-section-alt" aria-labelledby="how-heading">
+      <div class="hl-shell">
+        <div class="hl-section-head hl-reveal">
+          <p class="hl-kicker">Как это работает</p>
+          <h2 id="how-heading" class="hl-title">Как проходит обмен</h2>
+          <p class="hl-sub">Четыре шага от идеи до вручения подарков.</p>
+        </div>
 
-          <li class="n-card n-card-interactive flex flex-col gap-3 p-6">
-            <span class="n-avatar n-tone-mint h-9 w-9 border-transparent text-xs font-semibold">03</span>
-            <h3 class="text-base font-semibold">Заполните вишлист</h3>
-            <p class="text-sm text-[var(--ink-secondary)]">
-              Добавьте идеи со ссылками, размеры и поле «что точно не дарить» отдельно для каждой группы.
-            </p>
+        <ol class="hl-steps">
+          <li class="hl-step hl-reveal">
+            <span class="hl-step-num">01</span>
+            <h3>Создайте группу</h3>
+            <p>Название, бюджет подарка в KZT, дата жеребьёвки и дата вручения.</p>
           </li>
-
-          <li class="n-card n-card-interactive flex flex-col gap-3 p-6">
-            <span class="n-avatar n-tone-lavender h-9 w-9 border-transparent text-xs font-semibold">04</span>
-            <h3 class="text-base font-semibold">Запустите жеребьёвку</h3>
-            <p class="text-sm text-[var(--ink-secondary)]">
-              Вручную или автоматически по расписанию, с двусторонними исключениями для пар и семей.
-            </p>
+          <li class="hl-step hl-reveal" style="--d: 90ms">
+            <span class="hl-step-num">02</span>
+            <h3>Пригласите участников</h3>
+            <p>Отправьте ссылку-приглашение. Каждый заполняет свой вишлист.</p>
           </li>
-
-          <li class="n-card n-card-interactive flex flex-col gap-3 p-6">
-            <span class="n-avatar n-tone-rose h-9 w-9 border-transparent text-xs font-semibold">05</span>
-            <h3 class="text-base font-semibold">Общайтесь анонимно</h3>
-            <p class="text-sm text-[var(--ink-secondary)]">
-              Даритель и получатель переписываются напрямую в чате — личность дарителя не выдаётся сервером.
-            </p>
+          <li class="hl-step hl-reveal" style="--d: 180ms">
+            <span class="hl-step-num">03</span>
+            <h3>Проведите жеребьёвку</h3>
+            <p>Вручную или автоматически по расписанию — каждый увидит только своего получателя.</p>
           </li>
-
-          <li class="n-card n-card-interactive flex flex-col gap-3 p-6">
-            <span class="n-avatar n-tone-cream h-9 w-9 border-transparent text-xs font-semibold">06</span>
-            <h3 class="text-base font-semibold">Отметьте вручение</h3>
-            <p class="text-sm text-[var(--ink-secondary)]">
-              Даритель отмечает покупку, получатель — получение; в день вручения можно добровольно раскрыть себя.
-            </p>
+          <li class="hl-step hl-reveal" style="--d: 270ms">
+            <span class="hl-step-num">04</span>
+            <h3>Дарите и радуйте</h3>
+            <p>Анонимный чат, отметки покупки и получения, а в день вручения — раскрытие по желанию.</p>
           </li>
         </ol>
       </div>
     </section>
 
-    <section id="why-hushly" class="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] py-14 sm:py-20" aria-labelledby="why-heading">
-      <div class="n-landing-shell flex flex-col gap-8">
-        <div class="flex max-w-2xl flex-col gap-2">
-          <h2 id="why-heading" class="text-2xl font-semibold sm:text-3xl">Надёжность и приватность по умолчанию</h2>
-          <p class="text-sm text-[var(--ink-secondary)] sm:text-base">
-            Спроектировано для корпоративных команд и дружеских компаний, где важно не раскрыть пары раньше времени.
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <article class="n-card flex items-start gap-4 p-6">
-            <span class="n-avatar n-tone-lavender h-10 w-10 border-transparent">{{ icon('shield', 20) }}</span>
-            <div class="flex flex-col gap-1.5">
-              <h3 class="text-base font-semibold">Конфиденциальность на уровне сервера</h3>
-              <p class="text-sm text-[var(--ink-secondary)]">
-                Чужие назначения недоступны никому, включая организатора и прямые запросы. Прогресс группы показывается только в обезличенных счётчиках.
-              </p>
-            </div>
-          </article>
-
-          <article class="n-card flex items-start gap-4 p-6">
-            <span class="n-avatar n-tone-peach h-10 w-10 border-transparent">{{ icon('ban', 20) }}</span>
-            <div class="flex flex-col gap-1.5">
-              <h3 class="text-base font-semibold">Честная жеребьёвка с исключениями</h3>
-              <p class="text-sm text-[var(--ink-secondary)]">
-                Каждый дарит и получает ровно один подарок, никто не выпадает сам себе. При невозможной комбинации ограничений система объяснит причину без частичных пар.
-              </p>
-            </div>
-          </article>
-
-          <article class="n-card flex items-start gap-4 p-6">
-            <span class="n-avatar n-tone-sky h-10 w-10 border-transparent">{{ icon('bell', 20) }}</span>
-            <div class="flex flex-col gap-1.5">
-              <h3 class="text-base font-semibold">Своевременные уведомления</h3>
-              <p class="text-sm text-[var(--ink-secondary)]">
-                Оповещения о результатах жеребьёвки, новых сообщениях в анонимном чате и приближении даты вручения внутри приложения и на почту.
-              </p>
-            </div>
-          </article>
-
-          <article class="n-card flex items-start gap-4 p-6">
-            <span class="n-avatar n-tone-mint h-10 w-10 border-transparent">{{ icon('smartphone', 20) }}</span>
-            <div class="flex flex-col gap-1.5">
-              <h3 class="text-base font-semibold">Удобно с телефона и минимум данных</h3>
-              <p class="text-sm text-[var(--ink-secondary)]">
-                Адаптивный интерфейс от 360 px со светлой и тёмной темой. Для участия достаточно имени и почты, а аккаунт можно полностью удалить в любой момент.
-              </p>
-            </div>
-          </article>
+    <section id="privacy" class="hl-section" aria-labelledby="privacy-heading">
+      <div class="hl-shell">
+        <div class="hl-privacy hl-reveal">
+          <div class="hl-privacy-copy">
+            <p class="hl-kicker">Конфиденциальность</p>
+            <h2 id="privacy-heading" class="hl-title">Конфиденциальность на уровне сервера</h2>
+            <p class="hl-sub">Тайна остаётся тайной: доступ к парам проверяет сервер, а не интерфейс.</p>
+          </div>
+          <ul class="hl-checklist">
+            <li>{{ icon('eye-off', 18) }} Организатор участвует наравне со всеми и не видит чужих пар.</li>
+            <li>{{ icon('shield', 18) }} Прямые запросы к чужим назначениям отклоняются.</li>
+            <li>{{ icon('chart', 18) }} Прогресс группы — только обезличенные счётчики.</li>
+            <li>{{ icon('user', 18) }} Для участия достаточно имени и почты; аккаунт можно удалить.</li>
+          </ul>
         </div>
       </div>
     </section>
 
-    <section class="py-14 sm:py-16" aria-labelledby="cta-heading">
-      <div class="n-landing-shell">
-        <div class="n-card-surface flex flex-col gap-5 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-9">
-          <div class="flex max-w-xl flex-col gap-1.5">
-            <h2 id="cta-heading" class="text-xl font-semibold sm:text-2xl">Готовы начать обмен подарками?</h2>
-            <p class="text-sm text-[var(--ink-secondary)]">
-              Создайте аккаунт за минуту, соберите группу и передайте всю рутину Hushly.
-            </p>
-          </div>
-          <div class="flex shrink-0 flex-wrap items-center gap-3">
-            {% if is_auth %}
-              {{ button('Создать группу', variant='primary', href='/groups/new') }}
-              {{ button('Мои группы', variant='secondary', href='/groups') }}
-            {% else %}
-              {{ button('Создать аккаунт', variant='primary', href='/register') }}
-              {{ button('Войти', variant='secondary', href='/login') }}
-            {% endif %}
-          </div>
+    <section class="hl-section hl-final" aria-labelledby="cta-heading">
+      <div class="hl-shell hl-final-inner hl-reveal">
+        <span class="hl-final-icon">{{ icon('gift', 26) }}</span>
+        <h2 id="cta-heading" class="hl-title">Готовы начать обмен подарками?</h2>
+        <p class="hl-sub">Создайте группу и пригласите участников — Hushly проведёт жеребьёвку и сохранит тайну до самого вручения.</p>
+        <div class="hl-actions hl-actions-center">
+          {{ cta_buttons(is_auth) }}
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-7">
-    <div class="n-landing-shell flex flex-col gap-4 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex items-center gap-2.5">
-        <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="20" height="20" class="rounded-[4px]">
-        <span class="font-semibold text-[var(--ink)]">Hushly</span>
-        <span aria-hidden="true">·</span>
-        <span>Анонимный обмен подарками (KZT)</span>
+  <footer class="hl-footer">
+    <div class="hl-shell hl-footer-row">
+      <div class="hl-brand hl-brand-sm">
+        <img src="{{ url_for('static', filename='images/hushly-mark.svg') }}" alt="" width="22" height="22">
+        <span>Hushly</span>
+        <small>Анонимный обмен подарками</small>
       </div>
-      <nav aria-label="Ссылки футера" class="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <a href="/login" class="text-[var(--ink-secondary)] no-underline hover:text-[var(--ink)]">Вход</a>
-        <a href="/register" class="text-[var(--ink-secondary)] no-underline hover:text-[var(--ink)]">Регистрация</a>
-        <a href="/groups" class="text-[var(--ink-secondary)] no-underline hover:text-[var(--ink)]">Мои группы</a>
-        <a href="/profile" class="text-[var(--ink-secondary)] no-underline hover:text-[var(--ink)]">Профиль</a>
+      <nav aria-label="Ссылки футера" class="hl-footer-nav">
+        {% if is_auth %}
+          <a href="/groups">Мои группы</a>
+          <a href="/groups/new">Новая группа</a>
+          <a href="/profile">Профиль</a>
+        {% else %}
+          <a href="/login">Вход</a>
+          <a href="/register">Регистрация</a>
+        {% endif %}
       </nav>
     </div>
   </footer>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/landing.js') }}" defer></script>
 {% endblock %}

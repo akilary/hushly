@@ -144,7 +144,7 @@ class PreviewTemplatesTest(unittest.TestCase):
         landing_html = self.client.get("/").get_data(as_text=True)
         self.assertIn("Как проходит обмен", landing_html)
         self.assertIn("Конфиденциальность на уровне сервера", landing_html)
-        self.assertIn('viewBox="0 0 380 280"', landing_html)
+        self.assertIn("images/landing-hero.svg", landing_html)
 
         new_group_html = self.client.get("/groups/new").get_data(as_text=True)
         self.assertIn("data-stepper", new_group_html)
