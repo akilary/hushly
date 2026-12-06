@@ -102,7 +102,7 @@ def clean_item(title: str, description: str, product_url: str) -> dict[str, str 
 @contextmanager
 def editing(group_id: uuid.UUID, user_id: uuid.UUID) -> Iterator[Membership]:
     try:
-        # K11: все проверки — только после блокировки группы, по заново прочитанным строкам
+        # Все проверки — только после блокировки группы, по заново прочитанным строкам
         group = lock_group(group_id)
         membership = db.session.scalar(
             select(Membership)
@@ -162,7 +162,7 @@ def delete_item(group_id: uuid.UUID, user_id: uuid.UUID, item_id: uuid.UUID) -> 
 
 
 def read_wishlist(membership_id: uuid.UUID | None) -> dict:
-    # K14: один запрос — один снимок; после обезличивания не вернутся ни пожелания, ни позиции
+    # Один запрос — один снимок; после обезличивания не вернутся ни пожелания, ни позиции
     rows = db.session.execute(
         select(
             Membership.preferences,

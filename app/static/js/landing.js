@@ -25,7 +25,7 @@
 
   const fxOn = () => html.classList.contains("hl-fx");
 
-  // Flakes are pre-rendered soft sprites: one per depth layer, in theme colours read from CSS.
+  // Кешируем по спрайту на слой глубины и обновляем цвета из CSS при смене темы.
   const makeSprites = () => {
     const style = getComputedStyle(canvas);
     const core = style.color;
@@ -63,7 +63,7 @@
 
   const resize = () => {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    // Mobile browsers resize the viewport while scrolling: only a width change reseeds the snow.
+    // При прокрутке мобильный браузер меняет высоту окна. Снег пересоздаем только при смене ширины.
     const reseed = window.innerWidth !== width;
     width = window.innerWidth;
     height = window.innerHeight;
@@ -85,7 +85,6 @@
         const dy = flake.y - pointer.y;
         const dist = Math.hypot(dx, dy);
         if (dist < 150 && dist > 0) {
-          // Push away from the cursor and drag along its movement, stronger for near layers.
           const force = (1 - dist / 150) * (0.5 + flake.layer * 0.35);
           flake.pushX += (dx / dist) * force + pointer.vx * 0.02 * force;
           flake.pushY += (dy / dist) * force + pointer.vy * 0.02 * force;
@@ -116,7 +115,6 @@
         sparkles.splice(i, 1);
         continue;
       }
-      // Four-point star that shrinks as it fades.
       const r = s.size * s.life;
       ctx.globalAlpha = s.life;
       ctx.beginPath();
@@ -230,7 +228,6 @@
     cursor.classList.remove("is-on");
   });
 
-  // Pointer-following spotlight on bento tiles.
   root.querySelectorAll("[data-spotlight] .hl-tile").forEach((tile) => {
     tile.addEventListener("pointermove", (event) => {
       const rect = tile.getBoundingClientRect();
@@ -239,7 +236,7 @@
     });
   });
 
-  // Sections below the fold reveal on scroll; the class is added here so content stays visible without JS.
+  // Добавляем класс здесь, чтобы без JS секции оставались видимыми.
   html.classList.add("hl-observe");
   const observer = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {

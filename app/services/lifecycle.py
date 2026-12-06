@@ -76,7 +76,7 @@ def apply_due_steps(group: Group, now: datetime) -> list[str]:
 
 def advance_group(group_id: uuid.UUID, now: datetime) -> list[str]:
     try:
-        # K11: все условия перехода проверяются по строке, перечитанной под блокировкой
+        # Все условия перехода проверяются по строке, перечитанной под блокировкой
         group = lock_group(group_id)
         done = [] if group is None else apply_due_steps(group, now)
         db.session.commit()
@@ -104,7 +104,7 @@ def erase_group_messages(group_id: uuid.UUID, now: datetime, days: int) -> int:
     """Единая политика хранения: текст всех сообщений завершенной группы, независимо от удалений аккаунтов"""
     try:
         group = lock_group(group_id)
-        # Срок перечитывается под блокировкой (K11); строки и seq остаются, поэтому cursor и polling не ломаются
+        # Срок перечитывается под блокировкой; строки и seq остаются, поэтому cursor и polling не ломаются
         if group is None or group.status != "COMPLETED" or group.completed_at > now - timedelta(days=days):
             db.session.commit()
             return 0
@@ -192,7 +192,6 @@ def reveal(group_id: uuid.UUID, user_id: uuid.UUID) -> None:
 
 
 def revealed_santa(assignment_id: uuid.UUID) -> dict | None:
-    # Имя дарителя выбирается только одним запросом с условием раскрытия
     row = db.session.execute(
         select(User.display_name, User.avatar_key)
         .select_from(Assignment)

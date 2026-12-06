@@ -93,7 +93,6 @@
   --noise: 0;
 }
 
-/* Theme tokens */
 :root {
   color-scheme: light dark;
 
@@ -181,8 +180,6 @@
   --tag-teal-bg-dark: #193433;
   --tag-teal-fg-dark: #88deda;
 
-  --snow-color-light: rgba(86, 69, 212, 0.32);
-  --snow-color-dark: rgba(240, 239, 237, 0.45);
   --skeleton-base-light: #efeeec;
   --skeleton-shine-light: #f9f8f7;
   --skeleton-base-dark: #282826;
@@ -239,7 +236,6 @@
   --tag-teal-bg: var(--tag-teal-bg-light);
   --tag-teal-fg: var(--tag-teal-fg-light);
 
-  --snow-color: var(--snow-color-light);
   --skeleton-base: var(--skeleton-base-light);
   --skeleton-shine: var(--skeleton-shine-light);
   --focus-ring: var(--n-primary-light);
@@ -311,7 +307,6 @@
     --tag-cream-fg: var(--tag-cream-fg-dark);
     --tag-teal-bg: var(--tag-teal-bg-dark);
     --tag-teal-fg: var(--tag-teal-fg-dark);
-    --snow-color: var(--snow-color-dark);
     --skeleton-base: var(--skeleton-base-dark);
     --skeleton-shine: var(--skeleton-shine-dark);
     --focus-ring: #9b8ff5;
@@ -375,7 +370,6 @@
     --tag-teal-bg: light-dark(var(--tag-teal-bg-light), var(--tag-teal-bg-dark));
     --tag-teal-fg: light-dark(var(--tag-teal-fg-light), var(--tag-teal-fg-dark));
 
-    --snow-color: light-dark(var(--snow-color-light), var(--snow-color-dark));
     --skeleton-base: light-dark(var(--skeleton-base-light), var(--skeleton-base-dark));
     --skeleton-shine: light-dark(var(--skeleton-shine-light), var(--skeleton-shine-dark));
     --focus-ring: light-dark(#5645d4, #9b8ff5);
@@ -676,10 +670,6 @@ body::-webkit-scrollbar,
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .n-page-enter {
-      animation: n-fade-up 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
     @keyframes n-fade-up {
       from {
         opacity: 0;
@@ -688,70 +678,6 @@ body::-webkit-scrollbar,
       to {
         opacity: 1;
         transform: translateY(0);
-      }
-    }
-  }
-
-  .n-landing-header {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 30;
-    background-color: var(--bg-canvas);
-    border-block-end: 1px solid var(--border-hairline);
-  }
-
-  .n-landing-shell {
-    inline-size: 100%;
-    max-inline-size: 66rem;
-    margin-inline: auto;
-    padding-inline: 1.125rem;
-  }
-
-  @media (min-width: 48rem) {
-    .n-landing-shell {
-      padding-inline: 2rem;
-    }
-  }
-
-  .n-snow-zone {
-    position: relative;
-    overflow: hidden;
-  }
-
-  .n-snow-layer {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    user-select: none;
-    overflow: hidden;
-  }
-
-  .n-flake {
-    position: absolute;
-    top: -0.5rem;
-    inline-size: var(--size, 4px);
-    block-size: var(--size, 4px);
-    border-radius: 9999px;
-    background-color: var(--snow-color);
-    opacity: 0;
-    left: var(--x, 50%);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .n-flake {
-      animation: n-snowfall var(--dur, 6.5s) linear var(--delay, 0s) infinite;
-    }
-
-    @keyframes n-snowfall {
-      0% {
-        transform: translate3d(0, -4px, 0);
-        opacity: 0;
-      }
-      18% { opacity: var(--alpha, 0.85); }
-      82% { opacity: var(--alpha, 0.75); }
-      100% {
-        transform: translate3d(var(--drift, 8px), var(--fall, 58px), 0);
-        opacity: 0;
       }
     }
   }
@@ -847,11 +773,6 @@ body::-webkit-scrollbar,
     border: 1px solid var(--border-hairline);
     border-radius: var(--radius-lg);
     transition: border-color 160ms ease, box-shadow 160ms ease;
-  }
-
-  .n-card-interactive:hover {
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow-card-hover);
   }
 
   .n-callout {
@@ -2130,8 +2051,6 @@ span.flatpickr-weekday {
 }
 
 @media (forced-colors: active) {
-  .n-snow-layer { display: none; }
-
   .n-card,
   .n-card-surface,
   .n-callout,

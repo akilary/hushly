@@ -1,5 +1,3 @@
-/* Internal design V2: layered on top of internal.css (Codex V1), brings the landing identity into the workspace. */
-
 body:has(> .n-workspace) {
   --gold: #d7b77a;
   --gold-glow: rgba(215, 183, 122, 0.35);
@@ -21,7 +19,6 @@ html[data-theme="hushly-dark"] body:has(> .n-workspace) {
   background-attachment: fixed;
 }
 
-/* Typography: a working sans for headings; the serif italic stays only in the wordmark. */
 .n-workspace h1 {
   font-family: var(--font-sans);
   font-size: clamp(1.85rem, 1.45rem + 1.5vw, 2.6rem);
@@ -323,7 +320,7 @@ html[data-theme="hushly-dark"] .n-workspace .n-btn-primary:is(:disabled, [aria-d
 .n-workspace .n-modal { border-radius: 1.25rem; }
 .n-modal::backdrop, .n-drawer::backdrop { background-color: rgba(6, 20, 15, 0.5); backdrop-filter: blur(4px); }
 
-/* Theme switch: circular reveal from the toggle (internal.js sets --vt-x, --vt-y). */
+/* internal.js задает центр перехода темы через --vt-x и --vt-y. */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition-new(root) { animation: n-theme-reveal 0.55s var(--ease-out, ease-out); }
 
@@ -332,7 +329,6 @@ html[data-theme="hushly-dark"] .n-workspace .n-btn-primary:is(:disabled, [aria-d
   to { clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 0)); }
 }
 
-/* Entrance: page blocks and tiles rise in once, without delaying interaction. */
 @media (prefers-reduced-motion: no-preference) {
   .n-workspace .n-doc > :not(#flash-region) > * { animation: n-rise 0.5s var(--ease-out) both; }
   .n-workspace .n-doc > :not(#flash-region) > :nth-child(2) { animation-delay: 50ms; }

@@ -20,7 +20,7 @@ def not_found(error):
 
 @bp.errorhandler(GroupConflictError)
 def closed(error):
-    # K14: изменение завершенной группы отдает ту же страницу в режиме чтения
+    # Изменение завершенной группы отдает ту же страницу в режиме чтения
     return render_page(request.view_args["group_id"], 409)
 
 

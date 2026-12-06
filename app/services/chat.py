@@ -147,7 +147,7 @@ def store_message(group_id: uuid.UUID, chat: Row, channel: str, body: str, token
 
 def send_message(group_id: uuid.UUID, user_id: uuid.UUID, channel: str, body: str, client_token: str) -> None:
     try:
-        # K11: членство, назначение и статус читаются только после блокировки группы
+        # Членство, назначение и статус читаются только после блокировки группы
         lock_group(group_id)
         chat = find_assigned_chat(group_id, user_id, channel)
         token = parse_token(client_token)

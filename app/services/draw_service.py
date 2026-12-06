@@ -24,7 +24,7 @@ class InvalidExclusion(Exception):
 
 
 def lock_group_for_organizer(group_id: uuid.UUID, user_id: uuid.UUID) -> Group:
-    # K11: группа могла быть загружена в сессии раньше, поэтому ее строка перечитывается
+    # Группа могла быть загружена в сессии раньше, поэтому ее строка перечитывается
     group = db.session.execute(
         select(Group).where(Group.id == group_id).with_for_update().execution_options(populate_existing=True)
     ).scalar_one_or_none()

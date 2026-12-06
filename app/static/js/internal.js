@@ -1,7 +1,7 @@
 (() => {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Same switch as the landing "Эффекты" button: the visitor's choice wins over the OS setting.
+  // Настройка эффектов общая с главной и имеет приоритет над настройкой ОС.
   const effectsAllowed = () => {
     let choice = null;
     try {
@@ -10,8 +10,7 @@
     return choice === "on" || (choice !== "off" && !reducedMotion);
   };
 
-  // Theme switch as a circular reveal from the button. app.js does the actual switch,
-  // so the click is replayed inside the view transition with a bypass flag.
+  // Повторяем клик внутри View Transition, чтобы тему переключил штатный обработчик app.js.
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-theme-toggle], [data-theme-set]");
     if (!button || !document.startViewTransition || !effectsAllowed()) return;

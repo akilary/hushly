@@ -86,7 +86,6 @@ def delete_account(user_id: uuid.UUID, password: str, successors: Mapping[uuid.U
             if found is not None:
                 for group in groups:
                     leave(group, user_id, (successors or {}).get(group.id))
-                # Уведомления удаляются каскадом
                 db.session.execute(delete(User).where(User.id == user_id))
             db.session.commit()
             return

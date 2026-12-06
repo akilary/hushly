@@ -1,4 +1,4 @@
-/* Landing only: every rule is scoped to .hl or the html.hl-fx switch, so inner pages stay untouched. */
+/* Изоляция главной через .hl и html.hl-fx. */
 .hl {
   --hl-emerald: #102e25;
   --hl-green: #235b46;
@@ -14,7 +14,7 @@
   --hl-ink: light-dark(#102e25, #f7efdf);
   --hl-ink-2: light-dark(#3f5a50, #c4cfc3);
   --hl-muted: light-dark(#5e7268, #93a69c);
-  /* Darker gold in light theme keeps text contrast above 4.5:1 on cream. */
+  /* В светлой теме темное золото обеспечивает контраст текста на кремовом фоне. */
   --hl-gold-ink: light-dark(#8c6a2f, #e6cb92);
   --hl-icon-bg: light-dark(rgba(35, 91, 70, 0.08), rgba(215, 183, 122, 0.1));
   --hl-shadow: light-dark(0 30px 60px -30px rgba(16, 46, 37, 0.4), 0 30px 60px -30px rgba(0, 0, 0, 0.8));
@@ -55,7 +55,7 @@
   color: var(--hl-gold-ink);
 }
 
-/* Snow and cursor sit above the page but never take clicks. */
+/* Декоративные слои не перехватывают действия указателя. */
 .hl-snow {
   position: fixed;
   inset: 0;
@@ -63,7 +63,7 @@
   height: 100%;
   z-index: 25;
   pointer-events: none;
-  /* Read by landing.js: flake core, flake rim and sparkle colours for the current theme. */
+  /* landing.js читает эти цвета при смене темы. */
   color: light-dark(#ffffff, #fdf8ee);
   border-color: light-dark(rgba(60, 92, 82, 0.3), rgba(255, 255, 255, 0));
   outline-color: light-dark(#b8892f, #f0d391);
@@ -88,7 +88,6 @@
 .hl-cursor.is-on { opacity: 1; }
 .hl-cursor.is-link { width: 34px; height: 34px; margin: -17px 0 0 -17px; opacity: 0.55; }
 
-/* Header */
 .hl-header {
   position: sticky;
   top: 0;
@@ -220,7 +219,6 @@
   .hl-hide-xs { display: none !important; }
 }
 
-/* Buttons */
 .hl-btn {
   position: relative;
   overflow: hidden;
@@ -287,7 +285,6 @@
 .hl-btn-ghost { color: var(--hl-ink-2); }
 .hl-btn-ghost:hover { color: var(--hl-ink); background: var(--hl-icon-bg); }
 
-/* Hero: layered sky, aurora, stars, ornaments, stage and snow drifts */
 .hl-hero {
   --mx: 0;
   --my: 0;
@@ -429,7 +426,7 @@
   letter-spacing: -0.03em;
 }
 
-/* Gradient sits on each word: an animated child would escape a parent's background-clip. */
+/* Градиент задан словам: анимация выводит потомка из области background-clip родителя. */
 .hl-line-accent .hl-word {
   padding: 0 0.04em 0.1em;
   background: linear-gradient(100deg, light-dark(#7d5a22, #c9a35e) 10%, light-dark(#b8892f, #fbe7b8) 45%, light-dark(#7d5a22, #d7b77a) 80%);
@@ -567,7 +564,7 @@
   .hl-orn:nth-child(2n) { display: none; }
 }
 
-/* Stage: depth layers move with the pointer (--mx, --my set by landing.js). */
+/* landing.js задает --mx и --my для слоев разной глубины. */
 .hl-stage {
   position: relative;
   width: 100%;
@@ -677,7 +674,6 @@
   .hl-chip-b { right: 0; bottom: 4%; }
 }
 
-/* Sections */
 .hl-section { position: relative; padding: 6rem 0; }
 
 @media (min-width: 1024px) {
@@ -709,7 +705,7 @@
 
 .hl-sub { margin: 1.1rem 0 0; color: var(--hl-ink-2); font-size: 1.0625rem; line-height: 1.6; }
 
-/* Bento grid with a pointer-following spotlight (--sx, --sy set by landing.js). */
+/* landing.js задает --sx и --sy для подсветки под указателем. */
 .hl-bento { display: grid; gap: 1.25rem; }
 
 @media (min-width: 768px) {
@@ -807,7 +803,7 @@
 
 .hl-mock-toast svg { color: var(--hl-gold); }
 
-/* Steps with a progress line that fills while the section scrolls (--p set by landing.js). */
+/* landing.js обновляет --p по положению секции при прокрутке. */
 .hl-steps-wrap { --p: 1; position: relative; }
 
 .hl-steps-line {
@@ -918,7 +914,7 @@
 }
 
 .hl-privacy .hl-kicker { color: var(--hl-gold); }
-/* "Конфиденциальность" is one long word: keep it inside the panel at 360 px. */
+/* Перенос длинного слова «Конфиденциальность» при 360 px. */
 .hl-privacy .hl-title { color: var(--hl-cream); font-size: clamp(1.5rem, 1rem + 2.2vw, 3rem); }
 .hl-privacy .hl-sub { color: #c4cfc3; }
 
@@ -941,7 +937,6 @@
 .hl-checklist li:hover { background: rgba(250, 243, 229, 0.09); border-color: rgba(215, 183, 122, 0.4); translate: 4px 0; }
 .hl-checklist svg { margin-top: 0.1rem; color: var(--hl-gold); }
 
-/* Final call to action */
 .hl-final {
   overflow: hidden;
   padding-top: 8rem;
@@ -952,7 +947,6 @@
 .hl-final-title { font-size: clamp(2.2rem, 1.2rem + 4vw, 4.5rem); }
 .hl-final-inner .hl-actions { margin-top: 2.25rem; }
 
-/* Footer */
 .hl-footer {
   position: relative;
   padding: 4rem 0 1.5rem;
@@ -1003,7 +997,6 @@
 .hl-footer-bottom span { display: inline-flex; align-items: center; gap: 0.4rem; }
 .hl-footer-bottom svg { color: var(--hl-gold-ink); }
 
-/* Motion. Everything below runs only with html.hl-fx (effects on). */
 .hl-fx .hl-garland span::after { animation: hl-glow 2.8s ease-in-out infinite; }
 .hl-fx .hl-garland span:nth-child(3n)::after { animation-delay: -0.9s; }
 .hl-fx .hl-garland span:nth-child(3n + 1)::after { animation-delay: -1.8s; }
@@ -1056,7 +1049,6 @@
   transition-delay: var(--d, 0ms);
 }
 
-/* Effects off: no decorative motion at all. */
 html:not(.hl-fx) .hl *,
 html:not(.hl-fx) .hl *::before,
 html:not(.hl-fx) .hl *::after { animation: none !important; }

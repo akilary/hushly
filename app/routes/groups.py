@@ -43,7 +43,7 @@ def group_urls(group_id: uuid.UUID) -> dict[str, str | None]:
 
 def writer_id() -> uuid.UUID:
     user_id = current_user.id
-    # K11: user_loader уже открыл транзакцию, а запись должна начинаться с блокировки группы.
+    # user_loader уже открыл транзакцию, а запись должна начинаться с блокировки группы.
     # close() ничего не коммитит и не сбрасывает загруженные поля current_user, поэтому повторного SELECT нет
     db.session.close()
     return user_id

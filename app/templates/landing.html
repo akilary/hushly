@@ -8,7 +8,7 @@
 {% block head_extra %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
 <script>
-  // Before first paint, so the headline animation never flashes: the visitor's choice wins over the OS setting.
+  // Применяем настройку до первой отрисовки, чтобы заголовок не мигал.
   try {
     var fx = localStorage.getItem("hushly-landing-fx");
     if (fx === "on" || (fx !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches)) {

@@ -118,7 +118,6 @@ def _from_environment() -> dict:
     load_dotenv(ENV_FILE)
     secret_key = os.environ.get("SECRET_KEY", "").strip()
     database_url = os.environ.get("DATABASE_URL", "").strip()
-    # Пустые значения отклоняет общая проверка обязательных настроек
     if secret_key:
         _check_secret_key(secret_key)
     if database_url:
